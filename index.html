@@ -1,0 +1,726 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>铭记历史，勿忘国殇</title>
+<meta name="description" content="铭记历史，勿忘国殇——南京大屠杀、侵华日军暴行与十四年抗战史实">
+<meta name="theme-color" content="#8b0000">
+<style>
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+        background-color: #1a1a1a;
+        color: #e6e6e6;
+        font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+        margin: 0;
+        line-height: 1.7;
+    }
+    #main-content { display: block; }
+    .page {
+        min-height: 100vh;
+        padding: 60px 24px 80px;
+        max-width: 1000px;
+        margin: 0 auto;
+        position: relative;
+    }
+    .page + .page { border-top: 1px solid #333; }
+    h1 { color: #c62828; font-size: 2.8em; text-align: center; letter-spacing: 0.1em; margin: 0.2em 0 0.6em; }
+    h2 { font-size: 1.9em; color: #e53935; margin: 0 0 0.6em; border-bottom: 2px solid #8b0000; padding-bottom: 0.25em; }
+    h3 { font-size: 1.3em; color: #ef9a9a; margin: 1em 0 0.4em; }
+    p, li { font-size: 1.1em; color: #d0d0d0; }
+    a { color: #ef9a9a; }
+    .en { color: #999; font-size: 0.95em; font-style: italic; margin-top: -0.3em; margin-bottom: 0.6em; }
+    .img-fallback { color: #999; font-size: 0.9em; font-style: italic; }
+    .toc-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+        gap: 18px;
+        margin-top: 1.5em;
+    }
+    .toc-card {
+        background-color: #242020;
+        border: 1px solid #8b0000;
+        border-radius: 8px;
+        padding: 16px 18px;
+        text-decoration: none;
+        color: #e6e6e6;
+        display: block;
+        transition: background-color 0.2s, transform 0.2s;
+    }
+    .toc-card:hover { background-color: #3a2222; transform: translateY(-2px); }
+    .toc-card strong { display: block; font-size: 1.1em; color: #ffb3b3; margin-bottom: 4px; }
+    .toc-card span { font-size: 0.9em; color: #999; }
+    .page-nav {
+        position: absolute;
+        bottom: 24px;
+        left: 24px;
+        right: 24px;
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+    }
+    .page-nav a, .page-nav button {
+        background-color: #8b0000;
+        color: #fff;
+        border: none;
+        padding: 8px 16px;
+        border-radius: 6px;
+        text-decoration: none;
+        cursor: pointer;
+        font-size: 0.95em;
+        font-family: inherit;
+    }
+    .page-nav a:hover, .page-nav button:hover { background-color: #b71c1c; }
+    .btn {
+        position: fixed;
+        z-index: 999;
+        background-color: #8b0000;
+        color: #fff;
+        border: none;
+        padding: 8px 14px;
+        border-radius: 4px;
+        cursor: pointer;
+        font-size: 1em;
+    }
+    #bgm-btn { top: 10px; right: 10px; }
+    #update-btn {
+        top: 10px;
+        right: 90px;
+        background-color: #4a4a4a;
+        color: #e0e0e0;
+        border: 1px solid #777;
+    }
+    #update-btn:hover { background-color: #666; }
+    #update-btn.loading { pointer-events: none; opacity: 0.6; }
+    #bgm-tip {
+        position: fixed;
+        top: 46px;
+        right: 10px;
+        z-index: 999;
+        font-size: 0.8em;
+        color: #999;
+        background: rgba(0,0,0,0.6);
+        padding: 2px 6px;
+        border-radius: 4px;
+    }
+    #top-btn { bottom: 20px; right: 10px; display: none; }
+    .quote-block {
+        margin: 2em auto;
+        padding: 1.2em 1.5em;
+        max-width: 760px;
+        border-left: 4px solid #8b0000;
+        background-color: #221a1a;
+        border-radius: 0 6px 6px 0;
+        font-size: 1.15em;
+        color: #e0c0c0;
+        line-height: 1.9;
+    }
+    .quote-block .quote-author {
+        display: block;
+        margin-top: 0.6em;
+        font-size: 0.9em;
+        color: #999;
+        text-align: right;
+    }
+    .memorial { text-align: center; margin: 2em 0; font-size: 1.2em; }
+    .memorial a {
+        display: inline-block;
+        color: #fff;
+        background-color: #8b0000;
+        padding: 10px 24px;
+        border-radius: 6px;
+        text-decoration: none;
+        font-size: 1.05em;
+    }
+    .memorial a:hover { background-color: #b71c1c; }
+    .memorial p { font-size: 0.95em; color: #999; margin-top: 0.6em; }
+    .source { font-size: 0.9em; color: #888; text-align: center; margin-top: 2em; line-height: 1.8; }
+    #sun-btn {
+        position: fixed;
+        bottom: 20px;
+        left: 20px;
+        z-index: 999;
+        background: linear-gradient(135deg, #ff8c00, #ffb300);
+        color: #4a2c00;
+        border: 2px solid #ffd54f;
+        padding: 12px 22px;
+        border-radius: 30px;
+        cursor: pointer;
+        font-size: 1.05em;
+        font-weight: bold;
+        font-family: inherit;
+        box-shadow: 0 0 16px rgba(255, 179, 0, 0.6);
+        animation: sunPulse 2s infinite;
+    }
+    #sun-btn:hover { background: linear-gradient(135deg, #ffa000, #ffca28); }
+    @keyframes sunPulse {
+        0%, 100% { box-shadow: 0 0 12px rgba(255, 179, 0, 0.5); }
+        50% { box-shadow: 0 0 26px rgba(255, 179, 0, 0.9); }
+    }
+    #leaders-page {
+        display: none;
+        background-color: #14100a;
+        min-height: 100vh;
+        padding: 60px 24px 80px;
+    }
+    #leaders-page h1 { color: #ffb300; text-shadow: 0 0 18px rgba(255, 179, 0, 0.7); }
+    .leader {
+        max-width: 900px;
+        margin: 2em auto;
+        background-color: #1f1a12;
+        border: 1px solid #8a6d2f;
+        border-radius: 10px;
+        padding: 24px 28px;
+    }
+    .leader h2 { color: #ffca28; border-bottom: 2px solid #8a6d2f; margin-top: 0; }
+    .leader .meta { color: #c9a84c; font-size: 0.95em; margin-bottom: 0.8em; }
+    .leader p { color: #e8dcc0; }
+    .back-wrap { text-align: center; margin: 3em 0 1em; }
+    #back-btn {
+        background-color: #8a6d2f;
+        color: #fff;
+        border: none;
+        padding: 12px 28px;
+        border-radius: 30px;
+        cursor: pointer;
+        font-size: 1.05em;
+        font-family: inherit;
+    }
+    #back-btn:hover { background-color: #a8843a; }
+    /* 补齐：移动端图片自适应、站内检索 */
+    img { max-width: 100%; height: auto; }
+    #search-btn { top: 10px; left: 10px; }
+    #search-panel {
+        display: none; position: fixed; top: 50px; left: 10px; z-index: 1000;
+        width: 340px; max-width: calc(100vw - 20px); max-height: 70vh; overflow-y: auto;
+        background-color: #242020; border: 1px solid #8b0000; border-radius: 8px;
+        padding: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.65);
+    }
+    #search-input {
+        width: 100%; box-sizing: border-box; padding: 8px 10px; font-family: inherit;
+        font-size: 1em; background-color: #1a1a1a; color: #e6e6e6;
+        border: 1px solid #555; border-radius: 4px;
+    }
+    #search-results a {
+        display: block; padding: 6px 8px; color: #ef9a9a; text-decoration: none;
+        font-size: 0.9em; border-bottom: 1px solid #333;
+    }
+    #search-results a:hover { background-color: #3a2222; }
+    #search-hint { color: #888; font-size: 0.82em; line-height: 1.6; }
+    @media (max-width: 600px) {
+        .page { padding: 40px 14px 90px; }
+        h1 { font-size: 1.9em; }
+        h2 { font-size: 1.4em; }
+        h3 { font-size: 1.1em; }
+        p, li { font-size: 1em; }
+        .page-nav { flex-direction: column; }
+        .quote-block { font-size: 1em; padding: 0.9em 1.1em; }
+        #sun-btn { padding: 10px 16px; font-size: 0.95em; }
+        .leader { padding: 18px 16px; }
+        table { display: block; overflow-x: auto; max-width: 100%; }
+        #search-panel { width: calc(100vw - 20px); }
+    }
+
+    /* ===== 时间轴可视化 ===== */
+    .timeline-wrap {
+        margin: 2.2em auto 1em;
+        max-width: 1000px;
+        padding: 0 20px;
+    }
+    .timeline-wrap > h2 {
+        text-align: center;
+        border-bottom: none;
+        margin-bottom: 1.2em;
+    }
+    .timeline {
+        position: relative;
+        padding: 16px 0;
+    }
+    /* 横向主轴线（桌面） */
+    .timeline::before {
+        content: "";
+        position: absolute;
+        top: 50%;
+        left: 0;
+        right: 0;
+        height: 3px;
+        background: linear-gradient(90deg, #5c1010, #c62828, #5c1010);
+        transform: translateY(-50%);
+    }
+    .tl-track {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        position: relative;
+        gap: 4px;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        padding: 8px 0;
+    }
+    .tl-node {
+        flex: 0 0 auto;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-decoration: none;
+        cursor: pointer;
+        min-width: 74px;
+        position: relative;
+    }
+    .tl-dot {
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        background-color: #c62828;
+        border: 3px solid #ffb3b3;
+        box-shadow: 0 0 8px rgba(198, 40, 40, 0.7);
+        position: relative;
+        z-index: 2;
+        transition: transform 0.2s, background-color 0.2s;
+    }
+    .tl-node:hover .tl-dot { transform: scale(1.35); background-color: #ff5252; }
+    .tl-year {
+        margin-top: 8px;
+        font-size: 0.85em;
+        font-weight: bold;
+        color: #ffb3b3;
+        white-space: nowrap;
+    }
+    .tl-label {
+        margin-top: 3px;
+        font-size: 0.72em;
+        color: #bbb;
+        text-align: center;
+        line-height: 1.35;
+        max-width: 110px;
+    }
+    /* 移动端：时间轴纵向排列 */
+    @media (max-width: 720px) {
+        .timeline::before {
+            top: 0;
+            bottom: 0;
+            left: 14px;
+            right: auto;
+            width: 3px;
+            height: auto;
+            transform: none;
+            background: linear-gradient(180deg, #5c1010, #c62828, #5c1010);
+        }
+        .tl-track {
+            flex-direction: column;
+            align-items: stretch;
+            gap: 0;
+            overflow-x: visible;
+            padding: 4px 0;
+        }
+        .tl-node {
+            flex-direction: row;
+            align-items: center;
+            justify-content: flex-start;
+            text-align: left;
+            min-width: 0;
+            padding: 10px 0 10px 34px;
+            border-bottom: 1px solid #2a2a2a;
+        }
+        .tl-node:last-child { border-bottom: none; }
+        .tl-dot {
+            position: absolute;
+            left: 7px;
+            top: 50%;
+            transform: translateY(-50%);
+        }
+        .tl-node:hover .tl-dot { transform: translateY(-50%) scale(1.35); }
+    /* ===== 移动端增强 ===== */
+    @media (max-width: 600px) {
+        /* 长 URL / 英文长词防溢出 */
+        body { overflow-wrap: break-word; word-break: break-word; }
+        /* 图片在小屏更圆润、统一缩放 */
+        img { border-radius: 4px; }
+        .toc-grid { grid-template-columns: 1fr; gap: 12px; }
+        .toc-card { padding: 13px 15px; }
+        /* 题图在小屏高度自适应，避免撑太高 */
+        figure img[style*="max-height:100vh"] { max-height: 60vh !important; }
+        /* 时间轴更紧凑 */
+        .timeline-wrap { padding: 0 12px; }
+        .timeline-wrap > h2 { font-size: 1.4em; }
+        .tl-node { padding: 9px 0 9px 30px; }
+        .tl-dot { width: 14px; height: 14px; }
+    }
+
+</style>
+<!-- PWA:HEAD -->
+
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+
+<!-- /PWA:HEAD -->
+</head>
+<body>
+<button id="search-btn" class="btn" type="button">🔎 检索</button>
+<div id="search-panel" role="search" aria-label="站内章节检索">
+    <input id="search-input" type="search" autocomplete="off" placeholder="检索章节：南京、白求恩、九七式…">
+    <div id="search-results"></div>
+</div>
+<div id="main-content">
+<figure style="margin:0; padding:0; background-color:#0d0d0d; border-bottom:1px solid #333;">
+    <img src="surrender-signing.jpg" alt="油画《公元一千九百四十五年九月九日九时·南京》——1945 年 9 月 9 日南京中国战区日本投降签字仪式" style="display:block; width:100%; height:auto; max-height:100vh; object-fit:contain;">
+    <figcaption style="max-width:1000px; margin:0 auto; padding:10px 24px 12px; font-size:0.82em; line-height:1.75; color:#8f8f8f;">题图：油画《公元一千九百四十五年九月九日九时·南京》，陈坚作，创作于 1987—2003 年，原作 6 m × 2.2 m，现藏中国人民抗日战争纪念馆；画面描绘 1945 年 9 月 9 日南京中国战区日本投降签字仪式，日军总参谋长小林浅三郎向中国陆军总司令何应钦呈递降书，受降台四周悬挂 52 面联合国创始国国旗。<br>来源与版权：图片取自公开网络转载的画册扫描件（1989 × 700 像素），画作著作权归作者陈坚所有，本页仅作历史教育与纪念之用，不作商业使用；此为转载的非授权版本，如需高清授权图请向中国人民抗日战争纪念馆申请。</figcaption>
+</figure>
+<audio id="bgm" loop preload="auto" style="display:none;"><source src="bgm-showa-tenno.m4a" type="audio/mp4"></audio>
+<button id="bgm-btn" class="btn" type="button">🔇 暂停</button>
+<button id="update-btn" class="btn" type="button" title="检查并更新到最新版本">🔄 更新</button>
+<div id="bgm-tip">若无声音，请点击页面任意处</div>
+<button id="top-btn" class="btn" type="button">↑ 顶部</button>
+<div class="timeline-wrap">
+    <h2>十四年抗战 · 时间轴</h2>
+    <div class="timeline">
+        <div class="tl-track">
+            <a class="tl-node" href="ch01.html#battle-918"><span class="tl-dot"></span><span class="tl-year">1931</span><span class="tl-label">九一八事变</span></a>
+            <a class="tl-node" href="ch01.html#battle-128"><span class="tl-dot"></span><span class="tl-year">1932</span><span class="tl-label">一·二八淞沪抗战</span></a>
+            <a class="tl-node" href="ch01.html#battle-greatwall"><span class="tl-dot"></span><span class="tl-year">1933</span><span class="tl-label">长城抗战</span></a>
+            <a class="tl-node" href="ch01.html#battle-xian"><span class="tl-dot"></span><span class="tl-year">1936</span><span class="tl-label">西安事变</span></a>
+            <a class="tl-node" href="ch01.html#battle-lugou"><span class="tl-dot"></span><span class="tl-year">1937</span><span class="tl-label">七七事变·全面抗战</span></a>
+            <a class="tl-node" href="ch01.html#battle-nanjing"><span class="tl-dot"></span><span class="tl-year">1937.12</span><span class="tl-label">南京大屠杀</span></a>
+            <a class="tl-node" href="ch01.html#battle-taierzhuang"><span class="tl-dot"></span><span class="tl-year">1938</span><span class="tl-label">台儿庄大捷</span></a>
+            <a class="tl-node" href="ch01.html#battle-baituan"><span class="tl-dot"></span><span class="tl-year">1940</span><span class="tl-label">百团大战</span></a>
+            <a class="tl-node" href="ch01.html#battle-changsha"><span class="tl-dot"></span><span class="tl-year">1941</span><span class="tl-label">长沙会战</span></a>
+            <a class="tl-node" href="ch01.html#battle-guiliu"><span class="tl-dot"></span><span class="tl-year">1944</span><span class="tl-label">长衡·桂柳会战</span></a>
+            <a class="tl-node" href="ch10.html#instrument-of-surrender"><span class="tl-dot"></span><span class="tl-year">1945</span><span class="tl-label">日本投降</span></a>
+        </div>
+    </div>
+<section class="page" id="toc">
+    <h1>铭记历史，勿忘国殇</h1>
+    <p style="text-align:center; color:#ffb3b3; font-size:1.2em;">1931—1945，十四年侵华战争与南京大屠杀史实目录</p>
+    <p class="en" style="text-align:center;">Remember History, Never Forget the National Tragedy (1931–1945)</p>
+    <div class="toc-grid"><a class="toc-card" href="map.html"><strong>🗺️ 抗战战役地图</strong><span>交互式战役态势图，点击标记跳转对应章节</span></a></div>
+
+    <h2>一、主要战役与事变</h2>
+    <p class="en">I. Major Battles and Incidents</p>
+    <div style="display:flex; flex-wrap:wrap; gap:24px; align-items:flex-start; margin:1.1em 0;">
+        <img src="ch-overview.jpg" alt="1931—1945 中国抗日战争" loading="lazy" style="width:320px; height:auto; border:1px solid #555; border-radius:4px; flex-shrink:0;" onerror="&lt;div class=&quot;img-fallback&quot; style=&quot;padding:12px; border:1px dashed #555; border-radius:6px;&quot;&gt;图片加载失败&lt;br&gt;1931—1945 中国抗日战争&lt;/div&gt;">
+        <div style="flex:1; min-width:240px;">
+            <p style="font-size:0.92em; color:#bbb; margin:0 0 0.4em;">自1931年九一八事变至1945年日本投降，中国军民浴血抗战十四年。</p>
+            <p style="font-size:0.8em; color:#888; margin:0;">图片来源：Wikimedia Commons，公有领域</p>
+        </div>
+      <div style="display:flex; gap:16px; align-items:flex-start; margin:14px 0;">
+        <img src="add2-toc.jpg" alt="一、主要战役与事变" loading="lazy" style="width:320px; height:auto; border:1px solid #555; border-radius:4px; flex-shrink:0;">
+        <div style="flex:1; font-size:13px; color:#aaa; line-height:1.7;">一、主要战役与事变<br><span style="color:#777;">来源：Wikimedia Commons，Public domain</span></div>
+      </div>
+    </div>
+    <div class="toc-grid">
+        <a class="toc-card" href="ch01.html#battle-huanggutun"><strong>皇姑屯事件（1928.6.4）</strong><span>关东军炸死张作霖，侵华前奏</span></a>
+        <a class="toc-card" href="ch01.html#event-manchukuo"><strong>伪满洲国成立（1932.3.1）</strong><span>日本扶植傀儡政权</span></a>
+        <a class="toc-card" href="ch01.html#battle-918"><strong>九一八事变（1931.9.18）</strong><span>日军进攻沈阳，东北沦陷</span></a>
+        <a class="toc-card" href="ch01.html#battle-jiangqiao"><strong>江桥抗战（1931.10—11）</strong><span>中国军队有组织抗日第一枪</span></a>
+        <a class="toc-card" href="ch01.html#battle-128"><strong>一·二八淞沪抗战（1932.1.28—5.5）</strong><span>中国军队奋勇抵抗</span></a>
+        <a class="toc-card" href="ch01.html#event-zhenzhuqiao"><strong>珍珠桥惨案（1931.12.17）</strong><span>学生抗日爱国运动遭镇压</span></a>
+        <a class="toc-card" href="ch01.html#battle-greatwall"><strong>长城抗战（1933.1起）</strong><span>山海关至长城一线抗击</span></a>
+        <a class="toc-card" href="ch01.html#event-226"><strong>二·二六兵变（1936.2.26）</strong><span>日本法西斯加速侵华</span></a>
+        <a class="toc-card" href="ch01.html#battle-xian"><strong>西安事变（1936.12.12）</strong><span>张学良、杨虎城兵谏，时局转折点</span></a>
+        <a class="toc-card" href="ch01.html#battle-lugou"><strong>卢沟桥事变 / 七七事变（1937.7.7）</strong><span>全面抗战爆发</span></a>
+        <a class="toc-card" href="ch01.html#battle-songhu"><strong>淞沪会战（1937.8.13—11月）</strong><span>粉碎日军“速战速决”企图</span></a>
+        <a class="toc-card" href="ch01.html#battle-sihang"><strong>四行仓库保卫战（1937.10.26—11.1）</strong><span>“八百壮士”孤军抗敌</span></a>
+        <a class="toc-card" href="ch01.html#battle-nanjing"><strong>南京大屠杀（1937.12.13起，6周）</strong><span>遇难同胞 30 万人以上</span></a>
+        <a class="toc-card" href="ch01.html#battle-xuzhou"><strong>徐州会战（1938.1—5）</strong><span>台儿庄大捷，歼敌万余人</span></a>
+        <a class="toc-card" href="ch01.html#battle-taierzhuang"><strong>台儿庄大捷（1938.3—4）</strong><span>中国军队取得重大胜利</span></a>
+        <a class="toc-card" href="ch01.html#battle-wuhan"><strong>武汉会战（1938.6—10）</strong><span>抗战规模最大会战之一</span></a>
+        <a class="toc-card" href="ch01.html#battle-changsha"><strong>长沙会战（1939—1942，三次）</strong><span>相持阶段正面战场重大胜利</span></a>
+        <a class="toc-card" href="ch01.html#battle-baituan"><strong>百团大战（1940.8起）</strong><span>八路军大规模破袭战</span></a>
+        <a class="toc-card" href="ch01.html#battle-guiliu"><strong>长衡会战 / 桂柳会战（1944）</strong><span>日军“一号作战”后期</span></a>
+    </div>
+
+    <h2>二、侵华日军主要战犯</h2>
+    <p class="en">II. Major Japanese War Criminals</p>
+    <div class="toc-grid">
+        <a class="toc-card" href="ch02.html#war-criminal-tojo"><strong>东条英机</strong><span>甲级战犯，1948年绞刑</span></a>
+        <a class="toc-card" href="ch02.html#war-criminal-yamamoto"><strong>山本五十六</strong><span>甲级战犯嫌疑，未受审</span></a>
+        <a class="toc-card" href="ch02.html#war-criminal-asaka"><strong>朝香宫鸠彦王</strong><span>南京大屠杀元凶，逃脱审判</span></a>
+        <a class="toc-card" href="ch02.html#war-criminal-nakajima"><strong>中岛今朝吾</strong><span>南京大屠杀指挥者，病死未受审</span></a>
+        <a class="toc-card" href="ch02.html#war-criminal-hasegawa"><strong>长谷川清</strong><span>海军大将，战后未受审</span></a>
+        <a class="toc-card" href="ch02.html#war-criminal-matsui"><strong>松井石根</strong><span>甲级战犯，1948年绞刑</span></a>
+        <a class="toc-card" href="ch02.html#war-criminal-mukai"><strong>向井敏明</strong><span>乙级战犯，1947年枪决</span></a>
+        <a class="toc-card" href="ch02.html#war-criminal-noda"><strong>野田毅</strong><span>乙级战犯，1947年枪决</span></a>
+        <a class="toc-card" href="ch02.html#war-criminal-doiwara"><strong>土肥原贤二</strong><span>甲级战犯，1948年绞刑</span></a>
+        <a class="toc-card" href="ch02.html#war-criminal-itagaki"><strong>板垣征四郎</strong><span>甲级战犯，1948年绞刑</span></a>
+        <a class="toc-card" href="ch02.html#war-criminal-hirota"><strong>广田弘毅</strong><span>甲级战犯，1948年绞刑</span></a>
+        <a class="toc-card" href="ch02.html#war-criminal-kimura"><strong>木村兵太郎</strong><span>甲级战犯，1948年绞刑</span></a>
+        <a class="toc-card" href="ch02.html#war-criminal-muto"><strong>武藤章</strong><span>甲级战犯，1948年绞刑</span></a>
+        <a class="toc-card" href="ch02.html#war-criminal-araki"><strong>荒木贞夫</strong><span>甲级战犯，无期徒刑</span></a>
+        <a class="toc-card" href="ch02.html#war-criminal-hata"><strong>畑俊六</strong><span>甲级战犯，无期徒刑</span></a>
+        <a class="toc-card" href="ch02.html#war-criminal-minami"><strong>南次郎</strong><span>甲级战犯，无期徒刑</span></a>
+        <a class="toc-card" href="ch02.html#war-criminal-umesu"><strong>梅津美治郎</strong><span>甲级战犯，无期徒刑</span></a>
+        <a class="toc-card" href="ch02.html#war-criminal-koiso"><strong>小矶国昭</strong><span>甲级战犯，无期徒刑</span></a>
+        <a class="toc-card" href="ch02.html#war-criminal-hiranuma"><strong>平沼骐一郎</strong><span>甲级战犯，无期徒刑</span></a>
+        <a class="toc-card" href="ch02.html#war-criminal-shiramori"><strong>白鸟敏夫</strong><span>甲级战犯，7年有期徒刑</span></a>
+        <a class="toc-card" href="ch02.html#war-criminal-togo"><strong>东乡茂德</strong><span>甲级战犯，20年有期徒刑</span></a>
+        <a class="toc-card" href="ch02.html#war-criminal-tanabe"><strong>谷寿夫</strong><span>乙级战犯，1947年枪决</span></a>
+        <a class="toc-card" href="ch02.html#war-criminal-hashimoto"><strong>桥本欣五郎</strong><span>甲级战犯，无期徒刑</span></a>
+        <a class="toc-card" href="ch02.html#war-criminal-shigemitsu"><strong>重光葵</strong><span>甲级战犯，7年有期徒刑</span></a>
+        <a class="toc-card" href="ch02.html#war-criminal-ishii"><strong>石井四郎</strong><span>731部队创立者，细菌战主犯</span></a>
+        <a class="toc-card" href="ch02.html#war-criminal-ishiwara"><strong>石原莞尔</strong><span>九一八事变主要策划者</span></a>
+        <a class="toc-card" href="ch02.html#war-criminal-oshima"><strong>大岛浩</strong><span>无期徒刑，驻德大使、三国同盟推手</span></a>
+        <a class="toc-card" href="ch02.html#war-criminal-oka"><strong>冈敬纯</strong><span>无期徒刑，海军次官主战派</span></a>
+        <a class="toc-card" href="ch02.html#war-criminal-kaya"><strong>贺屋兴宣</strong><span>无期徒刑，战时大藏大臣</span></a>
+        <a class="toc-card" href="ch02.html#war-criminal-kido"><strong>木户幸一</strong><span>无期徒刑，内大臣</span></a>
+        <a class="toc-card" href="ch02.html#war-criminal-sato"><strong>佐藤贤了</strong><span>无期徒刑，陆军军务局长</span></a>
+        <a class="toc-card" href="ch02.html#war-criminal-shimada"><strong>岛田繁太郎</strong><span>无期徒刑，海军大臣</span></a>
+        <a class="toc-card" href="ch02.html#war-criminal-suzuki"><strong>铃木贞一</strong><span>无期徒刑，企划院总裁</span></a>
+        <a class="toc-card" href="ch02.html#war-criminal-hoshino"><strong>星野直树</strong><span>无期徒刑，伪满总务厅长官</span></a>
+        <a class="toc-card" href="ch02.html#war-criminal-nagano"><strong>永野修身</strong><span>审判期间病死，军令部总长</span></a>
+        <a class="toc-card" href="ch02.html#war-criminal-matsuoka"><strong>松冈洋右</strong><span>审判期间病死，外务大臣</span></a>
+        <a class="toc-card" href="ch02.html#war-criminal-okawa"><strong>大川周明</strong><span>精神失常免诉，法西斯理论家</span></a>
+    </div>
+
+    <h2>三、旗帜与象征</h2>
+    <p class="en">III. Flags and Symbols</p>
+    <div class="toc-grid">
+        <a class="toc-card" href="ch01.html#flags"><strong>中华民国与日本侵华旗帜</strong><span>青天白日满地红 · 日章旗 / 旭日旗</span></a>
+    </div>
+
+    <h2>四、总体伤亡与纪念</h2>
+    <p class="en">IV. Overall Casualties and Remembrance</p>
+    <div class="toc-grid">
+        <a class="toc-card" href="ch04.html#overview"><strong>十四年抗战总体伤亡与损失</strong><span>伤亡 3500 万以上</span></a>
+        <a class="toc-card" href="ch04.html#atrocities"><strong>侵华日军系统性暴行</strong><span>173 起重大惨案、慰安妇、细菌战、强征劳工</span></a>
+        <a class="toc-card" href="ch04.html#memorial-page"><strong>铭记与公祭</strong><span>国家公祭网、纪念馆入口</span></a>
+    </div>
+
+    <h2>五、抗战大事记（1928—1945）</h2>
+    <p class="en">V. Chronology of the War of Resistance (1928–1945)</p>
+    <div class="toc-grid">
+        <a class="toc-card" href="ch04.html#tl-01"><strong>01. 1928.6.4 皇姑屯事件</strong><span>张作霖被关东军炸死</span></a>
+        <a class="toc-card" href="ch04.html#tl-02"><strong>02. 1928.12.29 东北易帜</strong><span>国民政府完成统一</span></a>
+        <a class="toc-card" href="ch04.html#tl-03"><strong>03. 1929.7 中东路事件</strong><span>张学良收回中东铁路管理权</span></a>
+        <a class="toc-card" href="ch04.html#tl-04"><strong>04. 1930.10.27 雾社事件</strong><span>台湾赛德克族抗日</span></a>
+        <a class="toc-card" href="ch04.html#tl-05"><strong>05. 1931.6 中村事件</strong><span>《解决满蒙问题方案大纲》</span></a>
+        <a class="toc-card" href="ch04.html#tl-06"><strong>06. 1931.7 万宝山事件</strong><span>日军煽动排华暴动</span></a>
+        <a class="toc-card" href="ch04.html#tl-07"><strong>07. 1931.9.18 九一八事变</strong><span>东北告急</span></a>
+        <a class="toc-card" href="ch04.html#tl-08"><strong>08. 1931.11 江桥抗战</strong><span>马占山阻击日军</span></a>
+        <a class="toc-card" href="ch04.html#tl-09"><strong>09. 1931.12.17 珍珠桥惨案</strong><span>学生示威遭镇压</span></a>
+        <a class="toc-card" href="ch04.html#tl-10"><strong>10. 1932.1.28 一·二八淞沪抗战</strong><span>第十九路军奋起抵抗</span></a>
+        <a class="toc-card" href="ch04.html#tl-11"><strong>11. 1932.3.9 伪满洲国成立</strong><span>溥仪就任“执政”</span></a>
+        <a class="toc-card" href="ch04.html#tl-12"><strong>12. 1932.5.5 淞沪停战协定</strong><span>上海划为非武装区</span></a>
+        <a class="toc-card" href="ch04.html#tl-13"><strong>13. 1933.3—5 长城抗战</strong><span>喜峰口、古北口血战</span></a>
+        <a class="toc-card" href="ch04.html#tl-14"><strong>14. 1933.4.10 蒋介石演说</strong><span>“安内始能攘外”</span></a>
+        <a class="toc-card" href="ch04.html#tl-15"><strong>15. 1933.5.26 察哈尔抗日同盟军</strong><span>张家口成立</span></a>
+        <a class="toc-card" href="ch04.html#tl-16"><strong>16. 1933.5.31 塘沽协定</strong><span>冀东为非武装区</span></a>
+        <a class="toc-card" href="ch04.html#tl-17"><strong>17. 1934.2.21 东北抗日联合军</strong><span>吉鸿昌11月被杀</span></a>
+        <a class="toc-card" href="ch04.html#tl-18"><strong>18. 1935.5 义勇军进行曲</strong><span>田汉作词、聂耳谱曲</span></a>
+        <a class="toc-card" href="ch04.html#tl-19"><strong>19. 1935.6.27 秦土协定</strong><span>中国丧失察哈尔大部分主权</span></a>
+        <a class="toc-card" href="ch04.html#tl-20"><strong>20. 1935.7.6 何梅协定</strong><span>国民党势力退出河北</span></a>
+        <a class="toc-card" href="ch04.html#tl-21"><strong>21. 1935.8.1 八一宣言</strong><span>《为抗日救国告全体同胞书》</span></a>
+        <a class="toc-card" href="ch04.html#tl-22"><strong>22. 1935.11.12 国民党五大</strong><span>蒋介石发表演说</span></a>
+        <a class="toc-card" href="ch04.html#tl-23"><strong>23. 1935.12.9 一二·九运动</strong><span>全国抗日救国新高潮</span></a>
+        <a class="toc-card" href="ch04.html#tl-24"><strong>24. 1935.12.17 瓦窑堡会议</strong><span>抗日民族统一战线方针</span></a>
+        <a class="toc-card" href="ch04.html#tl-25"><strong>25. 1936.2.26 二·二六兵变</strong><span>日本法西斯加速</span></a>
+        <a class="toc-card" href="ch04.html#tl-26"><strong>26. 1936.6.25 731部队成立</strong><span>石井四郎，细菌武器工厂</span></a>
+        <a class="toc-card" href="ch04.html#tl-27"><strong>27. 1936.11.24 百灵庙大捷</strong><span>绥远抗战</span></a>
+        <a class="toc-card" href="ch04.html#tl-28"><strong>28. 1936.12.12 西安事变</strong><span>兵谏蒋介石，时局转折</span></a>
+        <a class="toc-card" href="ch04.html#tl-29"><strong>29. 1937.7.7 卢沟桥事变</strong><span>全面抗战起点</span></a>
+        <a class="toc-card" href="ch04.html#tl-30"><strong>30. 1937.7.17 庐山宣言</strong><span>“地无分南北，年无分老幼”</span></a>
+        <a class="toc-card" href="ch04.html#tl-31"><strong>31. 1937.8.13 八·一三事变</strong><span>淞沪会战爆发</span></a>
+        <a class="toc-card" href="ch04.html#tl-32"><strong>32. 1937.8.22 洛川会议</strong><span>开辟敌后战场</span></a>
+        <a class="toc-card" href="ch04.html#tl-33"><strong>33. 1937.9 八路军东渡黄河</strong><span>太原会战，国共二次合作</span></a>
+        <a class="toc-card" href="ch04.html#tl-34"><strong>34. 1937.9.25 平型关大捷</strong><span>歼敌千余，抗日首胜</span></a>
+        <a class="toc-card" href="ch04.html#tl-35"><strong>35. 1937.10.26 四行仓库保卫战</strong><span>“八百壮士”孤军抗敌</span></a>
+        <a class="toc-card" href="ch04.html#tl-36"><strong>36. 1937.11.19 迁都重庆</strong><span>国民政府宣布迁都</span></a>
+        <a class="toc-card" href="ch04.html#tl-37"><strong>37. 1937.11.21 苏联空军志愿军</strong><span>开始迎战日军</span></a>
+        <a class="toc-card" href="ch04.html#tl-38"><strong>38. 1937.12.13 南京沦陷</strong><span>三十万同胞罹难</span></a>
+        <a class="toc-card" href="ch04.html#tl-39"><strong>39. 1938.3.14 血战台儿庄</strong><span>毙伤敌约2万人</span></a>
+        <a class="toc-card" href="ch04.html#tl-40"><strong>40. 1938.6.9 花园口决堤</strong><span>89万百姓丧生</span></a>
+        <a class="toc-card" href="ch04.html#tl-41"><strong>41. 1938.6.11 武汉会战</strong><span>进入战略相持阶段</span></a>
+        <a class="toc-card" href="ch04.html#tl-42"><strong>42. 1938.7.1 《论持久战》</strong><span>毛泽东发表</span></a>
+        <a class="toc-card" href="ch04.html#tl-43"><strong>43. 1938.10.10 南侨总会成立</strong><span>陈嘉庚任主席</span></a>
+        <a class="toc-card" href="ch04.html#tl-44"><strong>44. 1938.11 长沙文夕大火</strong><span>三万多平民丧生</span></a>
+        <a class="toc-card" href="ch04.html#tl-45"><strong>45. 1938.12 汪精卫投敌</strong><span>发出“艳电”</span></a>
+        <a class="toc-card" href="ch04.html#tl-46"><strong>46. 1939.5 诺门罕战役</strong><span>日本放弃“北进”</span></a>
+        <a class="toc-card" href="ch04.html#tl-47"><strong>47. 1939.9.1 德国闪击波兰</strong><span>二战全面爆发</span></a>
+        <a class="toc-card" href="ch04.html#tl-48"><strong>48. 1940.2.23 杨靖宇牺牲</strong><span>东北抗联第一路军总指挥</span></a>
+        <a class="toc-card" href="ch04.html#tl-49"><strong>49. 1940.3.30 汪伪政府成立</strong><span>南京“还都”</span></a>
+        <a class="toc-card" href="ch04.html#tl-50"><strong>50. 1940.5.16 张自忠殉国</strong><span>抗战牺牲最高级别将领</span></a>
+        <a class="toc-card" href="ch04.html#tl-51"><strong>51. 1940.6 法国投降</strong><span>维希政府成立</span></a>
+        <a class="toc-card" href="ch04.html#tl-52"><strong>52. 1940.8.22 百团大战</strong><span>彭德怀指挥</span></a>
+        <a class="toc-card" href="ch04.html#tl-53"><strong>53. 1941.1.6 皖南事变</strong><span>新四军大部牺牲</span></a>
+        <a class="toc-card" href="ch04.html#tl-54"><strong>54. 1941.6.5 大隧道惨案</strong><span>重庆防空隧道窒息</span></a>
+        <a class="toc-card" href="ch04.html#tl-55"><strong>55. 1941.6.22 苏德战争爆发</strong><span>550万人闪击苏联</span></a>
+        <a class="toc-card" href="ch04.html#tl-56"><strong>56. 1941.8.1 飞虎队成立</strong><span>美国志愿大队</span></a>
+        <a class="toc-card" href="ch04.html#tl-57"><strong>57. 1941.12.5 莫斯科保卫战</strong><span>苏军转入反攻</span></a>
+        <a class="toc-card" href="ch04.html#tl-58"><strong>58. 1941.12.7 偷袭珍珠港</strong><span>太平洋战争爆发</span></a>
+        <a class="toc-card" href="ch04.html#tl-59"><strong>59. 1941.12.9 对日宣战</strong><span>国民政府正式宣战</span></a>
+        <a class="toc-card" href="ch04.html#tl-60"><strong>60. 1942.1.1 联合国家宣言</strong><span>国际反法西斯同盟成立</span></a>
+        <a class="toc-card" href="ch04.html#tl-61"><strong>61. 1942.1 中国远征军入缅</strong><span>损失五万人</span></a>
+        <a class="toc-card" href="ch04.html#tl-62"><strong>62. 1942.4.2 驼峰航线</strong><span>仁安羌大捷</span></a>
+        <a class="toc-card" href="ch04.html#tl-63"><strong>63. 1942.5.25 左权牺牲</strong><span>八路军副参谋长</span></a>
+        <a class="toc-card" href="ch04.html#tl-64"><strong>64. 1942.6.4 中途岛海战</strong><span>太平洋战争转折点</span></a>
+        <a class="toc-card" href="ch04.html#tl-65"><strong>65. 1943.2.2 斯大林格勒胜利</strong><span>二战转折点</span></a>
+        <a class="toc-card" href="ch04.html#tl-66"><strong>66. 1942.5.13 北非战场结束</strong><span>同盟国胜利</span></a>
+        <a class="toc-card" href="ch04.html#tl-67"><strong>67. 1943.9 意大利投降</strong><span>法西斯轴心瓦解</span></a>
+        <a class="toc-card" href="ch04.html#tl-68"><strong>68. 1943.11.28 德黑兰会议</strong><span>美英苏首脑会议</span></a>
+        <a class="toc-card" href="ch04.html#tl-69"><strong>69. 1943.12.1 开罗宣言</strong><span>中美英首脑发表</span></a>
+        <a class="toc-card" href="ch04.html#tl-70"><strong>70. 1944.4 豫湘桂战役</strong><span>国军损失50—60万</span></a>
+        <a class="toc-card" href="ch04.html#tl-71"><strong>71. 1944.6.4 松山之战</strong><span>全歼日军1300人</span></a>
+        <a class="toc-card" href="ch04.html#tl-72"><strong>72. 1944.6.6 诺曼底登陆</strong><span>开辟欧洲西线战场</span></a>
+        <a class="toc-card" href="ch04.html#tl-73"><strong>73. 1945.2.4 雅尔塔会议</strong><span>苏联承诺对日作战</span></a>
+        <a class="toc-card" href="ch04.html#tl-74"><strong>74. 1945.4.30 希特勒自杀</strong><span>5月8日德国投降</span></a>
+        <a class="toc-card" href="ch04.html#tl-75"><strong>75. 1945.7 波茨坦公告</strong><span>中美英发布</span></a>
+        <a class="toc-card" href="ch04.html#tl-76"><strong>76. 1945.8.6 广岛原子弹</strong><span>加速日本投降</span></a>
+        <a class="toc-card" href="ch04.html#tl-77"><strong>77. 1945.8 中苏友好同盟条约</strong><span>国民政府与苏联签订</span></a>
+        <a class="toc-card" href="ch04.html#tl-78"><strong>78. 1945.8.15 终战诏书</strong><span>日本同意无条件投降</span></a>
+        <a class="toc-card" href="ch04.html#tl-79"><strong>79. 1945.8.21 芷江受降</strong><span>今井武夫签字</span></a>
+        <a class="toc-card" href="ch04.html#tl-80"><strong>80. 1945.9.2 日本正式投降</strong><span>密苏里号签字</span></a>
+        <a class="toc-card" href="ch04.html#tl-81"><strong>81. 1945.9.9 南京受降</strong><span>何应钦接受投降</span></a>
+    </div>
+
+    <h2>六、解放战争战略决战</h2>
+    <p class="en">VI. Decisive Campaigns of the Chinese People's Liberation War</p>
+    <div class="toc-grid">
+        <a class="toc-card" href="ch05.html#battle-liaoshen"><strong>辽沈战役（1948.9.12—11.2）</strong><span>解放东北全境，歼敌47.2万</span></a>
+        <a class="toc-card" href="ch05.html#battle-huaihai"><strong>淮海战役（1948.11.6—1949.1.10）</strong><span>歼敌55.5万，长江以北基本解放</span></a>
+        <a class="toc-card" href="ch05.html#battle-pingjin"><strong>平津战役（1948.11.29—1949.1.31）</strong><span>北平和平解放，华北基本解放</span></a>
+    </div>
+
+    <h2>七、太平洋战场（二战）</h2>
+    <p class="en">VII. Pacific Theater of World War II</p>
+    <div class="toc-grid">
+        <a class="toc-card" href="ch06.html#event-pearlharbor"><strong>偷袭珍珠港（1941.12.7）</strong><span>太平洋战争爆发</span></a>
+        <a class="toc-card" href="ch06.html#battle-midway"><strong>中途岛海战（1942.6）</strong><span>太平洋战场转折点</span></a>
+        <a class="toc-card" href="ch06.html#battle-iwojima"><strong>硫磺岛战役（1945.2—3）</strong><span>美军惨胜，伤亡大于日军</span></a>
+        <a class="toc-card" href="ch06.html#battle-wake"><strong>威克岛战役（1941.12）</strong><span>美军守岛部队一度击退日军</span></a>
+    </div>
+
+    <h2>八、汪精卫投敌叛国</h2>
+    <p class="en">VIII. Wang Jingwei's Treason</p>
+    <div class="toc-grid">
+        <a class="toc-card" href="ch03.html#event-wangjingwei"><strong>汪精卫投敌叛国（1938—1940）</strong><span>成立南京伪国民政府</span></a>
+    </div>
+
+    <h2>九、日军口号与宣传用语</h2>
+    <p class="en">IX. Japanese Slogans and Propaganda During the War of Aggression</p>
+    <div class="toc-grid">
+        <a class="toc-card" href="ch03.html#japan-slogans"><strong>日军口号与宣传用语</strong><span>军国主义宣传的历史记录与批判</span></a>
+    </div>
+
+    <h2>十、侵华日军主要武器装备</h2>
+    <p class="en">X. Major Weapons and Equipment of the Japanese Invading Forces</p>
+    <div class="toc-grid">
+        <a class="toc-card" href="ch07.html#weapon-zero-fighter"><strong>零式舰载战斗机（1940）</strong><span>侵华日军的空中急先锋，首战即在中国</span></a>
+        <a class="toc-card" href="ch07.html#weapon-type97-tank"><strong>九七式中型坦克（1937）</strong><span>日军装甲部队主力，中国战场肆虐多年</span></a>
+        <a class="toc-card" href="ch07.html#weapon-type11-lmg"><strong>大正十一年式轻机枪（1922）</strong><span>「歪把子」，日军首款制式轻机枪</span></a>
+        <a class="toc-card" href="ch07.html#weapon-nambu-type14"><strong>南部十四式手枪（1925）</strong><span>「王八盒子」，被称为二战最差军用手枪</span></a>
+        <a class="toc-card" href="ch07.html#weapon-type92-hmg"><strong>九二式重机枪（1932）</strong><span>「野鸡脖子」，日军大队级火力核心</span></a>
+        <a class="toc-card" href="ch07.html#weapon-type38-rifle"><strong>三八式步枪（1905）</strong><span>「三八大盖」，侵华日军标志性装备</span></a>
+    </div>
+
+    <h2>十一、日军军歌与军乐</h2>
+    <p class="en">XI. Japanese Army Songs and Military Music: "Battōtai"</p>
+    <div class="toc-grid">
+        <a class="toc-card" href="ch08.html#japan-army-song"><strong>〈拔刀队〉（1885）</strong><span>旧日本陆军分列式进行曲，可直接在线试听</span></a>
+    </div>
+
+    <h2>十二、日军化学武器：芥子气毒气弹</h2>
+    <p class="en">XII. Japanese Chemical Weapons: Mustard Gas Shells and Poison Gas Warfare</p>
+    <div class="toc-grid">
+        <a class="toc-card" href="ch09.html#chemical-mustard-gas"><strong>芥子气与日军化学战</strong><span>「黄1号」毒气弹、516部队与遗弃化武</span></a>
+    </div>
+
+    <h2>十三、日本投降书（全文）</h2>
+    <p class="en">XIII. The Japanese Instrument of Surrender (Full Text)</p>
+    <div class="toc-grid">
+        <a class="toc-card" href="ch10.html#instrument-of-surrender"><strong>日本投降书（1945.9.2）</strong><span>中英对照全文、签署代表与南京受降</span></a>
+    </div>
+
+    <h2>十四、樱花特攻机（樱花特别攻击机）</h2>
+    <p class="en">XIV. The Yokosuka MXY-7 Ōka Suicide Attacker</p>
+    <div class="toc-grid">
+        <a class="toc-card" href="ch11.html#weapon-ohka-suicide"><strong>「樱花」特攻机（1945）</strong><span>有人驾驶火箭弹、神雷部队与冲绳特攻</span></a>
+    </div>
+
+    <h2>十五、四式刺突爆雷（刺雷）</h2>
+    <p class="en">XV. The Type 4 Lunge Mine (Shitotsubakurai)</p>
+    <div class="toc-grid">
+        <a class="toc-card" href="ch11.html#weapon-type4-lunge-mine"><strong>四式刺突爆雷（1944）</strong><span>空心装药破甲、自杀式反坦克与战后流散</span></a>
+    </div>
+
+    <h2>十六、震洋特攻摩托艇（震洋）</h2>
+    <p class="en">XVI. The Shinyō Explosive Motorboat (1945)</p>
+    <div class="toc-grid">
+        <a class="toc-card" href="ch11.html#weapon-shinyo-boat"><strong>震洋特攻摩托艇（1945）</strong><span>木壳撞击艇、格纳壕埋伏与本土决战动员</span></a>
+    </div>
+
+    <h2>十七、日军坦克与装甲车辆（1925—1945）</h2>
+    <p class="en">XVII. Japanese Tanks and Armoured Cars, 1925–1945</p>
+    <p>从1932年淞沪闸北街头的英国装甲车，到1945年被废弃在缅甸铁路线上的装甲轨道车——这一组七型车辆构成了侵华日军装甲力量的完整谱系：轻装甲车的密集扫荡、中型坦克的正面突破、进口装甲车的早期试验、公路铁路两用车的占领区控制。它们不是为对称的装甲战而造，而是为镇压与占领而造。</p>
+    <div class="toc-grid">
+        <a class="toc-card" href="ch12.html#weapon-type94-tankette"><strong>九四式轻装甲车（1934）</strong><span>「豆战车」：牵引车改作战斗车辆，侵华战场出勤率最高</span></a>
+        <a class="toc-card" href="ch12.html#weapon-type95-hago"><strong>九五式轻战车（1935）</strong><span>约2300辆、日本产量之最：37毫米炮与诺门罕的惨败</span></a>
+        <a class="toc-card" href="ch12.html#weapon-type89-igo"><strong>八九式中战车（1929）</strong><span>日本首款国产中型坦克，一·二八淞沪首战与柴油乙型</span></a>
+        <a class="toc-card" href="ch12.html#weapon-vickers-crossley"><strong>维克斯·克罗斯利装甲车（1925）</strong><span>英国进口的「八七式」，海军陆战队的街战先锋</span></a>
+        <a class="toc-card" href="ch12.html#weapon-type91-armored-car"><strong>九一式装甲车（1931）</strong><span>公路／铁路两用，满洲铁路沿线的「铁甲车」</span></a>
+        <a class="toc-card" href="ch12.html#weapon-type93-armored-car"><strong>九三式装甲车（1933）</strong><span>海军制式同源底盘，上海特别陆战队的巷战火力点</span></a>
+        <a class="toc-card" href="ch12.html#weapon-type95-soki"><strong>九五式装甲车 So-Ki（1935）</strong><span>无固定武器的装甲轨道车，满洲与缅甸的铁路警备</span></a>
+    </div>
+
+    <h2>十八、日本战列舰（六型）</h2>
+    <p class="en">XVIII. Japanese Battleships, 1917–1945</p>
+    <p>从1920年服役的长门号，到1941年下水的「世界最大战列舰」大和——这一组六艘战列舰，构成了日本海军「大舰巨炮」路线的完整轨迹：条约时代靠改装维持的旧舰（长门、陆奥、伊势、日向），举国之力打造的决战王牌（大和、武藏），以及在航母时代被迫改装、最后沉在港内的「航空战列舰」。它们的结局共同说明：当技术路线判断错误时，单舰性能的极限并不能挽回战略上的失败。</p>
+    <div class="toc-grid">
+        <a class="toc-card" href="ch13.html#weapon-battleship-yamato"><strong>大和号战列舰（1941）</strong><span>史上最大战列舰：46厘米主炮、650毫米炮盾与天一号作战的玉碎口号</span></a>
+        <a class="toc-card" href="ch13.html#weapon-battleship-musashi"><strong>武藏号战列舰（1942）</strong><span>锡布延海六小时：被航空兵力单独击沉的最大军舰</span></a>
+        <a class="toc-card" href="ch13.html#weapon-battleship-nagato"><strong>长门号战列舰（1920）</strong><span>「八八舰队」象征舰、珍珠港时的联合舰队旗舰与比基尼核试验</span></a>
+        <a class="toc-card" href="ch13.html#weapon-battleship-mutsu"><strong>陆奥号战列舰（1921）</strong><span>柱岛泊地弹药库爆炸：未战而失的主力舰与无结论的调查</span></a>
+        <a class="toc-card" href="ch13.html#weapon-battleship-ise"><strong>伊势号战列舰（1917）</strong><span>失败的「航空战列舰」：拆炮塔铺甲板，飞机起飞后无法回收</span></a>
+        <a class="toc-card" href="ch13.html#weapon-battleship-hyuga"><strong>日向号战列舰（1918）</strong><span>从主力舰到运输船：恩加尼奥角的诱饵与吴港的坐底残骸</span></a>
+    </div>
+
+    <h2>十九、昭和天皇裕仁（1901—1989）</h2>
+    <p class="en">XIX. Emperor Shōwa (Hirohito, 1901–1989)</p>
+    <div class="toc-grid">
+        <a class="toc-card" href="ch14.html#emperor-hirohito"><strong>昭和天皇裕仁（1901—1989）</strong><span>从摄政到玉音放送：统帅权下的侵华战争、南京的沉默，与东京审判缺席的国家元首</span></a>
+    </div>
+
+    <h2>二十、日本海军舰艇名录（1931—1945）</h2>
+    <p class="en">XX. Ships of the Imperial Japanese Navy, 1931–1945</p>
+    <div class="toc-grid">
+        <a class="toc-card" href="ch15.html#fleet-inventory"><strong>日本海军舰艇名录（1931—1945）</strong><span>12艘战列舰、25艘航母、18艘重巡、约25艘轻巡、180艘驱逐舰、200艘潜艇的完整清单与结局</span></a>
+    </div>
+
+    <h2>二十一、日军军机名录（1931—1945）</h2>
+    <p class="en">XXI. Aircraft of the Japanese Army and Navy Air Forces, 1931–1945</p>
+    <div class="toc-grid">
+        <a class="toc-card" href="ch16.html#aircraft-inventory"><strong>日军军机名录（1931—1945）</strong><span>从九七式战到橘花：陆海军两套命名体系、四十余个型别的参数，以及这些飞机的炸弹落在哪里</span></a>
+    </div>
+
+    <h2>二十二、日本陆军战车与自行火炮补遗（1927—1945）</h2>
+    <p class="en">XXII. Japanese Army Tanks, Tankettes and Self-Propelled Guns (Types Not Covered Elsewhere)</p>
+    <div class="toc-grid">
+        <a class="toc-card" href="ch17.html#armor-inventory"><strong>日本陆军战车与自行火炮补遗（1927—1945）</strong><span>九八式、九七式轻装甲车、一式到五式中战车、未出世的重战车与百吨「オイ」、特二式内火艇、自行火炮家族，以及网络盘点的错讹校正</span></a>
+    </div>
+
+    <h2>二十三、Ki-147 制导导弹（1944—1945）</h2>
+    <p class="en">XXIII. The Mitsubishi Ki-147 Radio-Guided Air-to-Surface Missile</p>
+    <div class="toc-grid">
+        <a class="toc-card" href="ch18.html#ki-147-missile"><strong>Ki-147 无线电制导空对地导弹（1944—1945）</strong><span>「イ号一型甲」：800公斤弹头、11公里遥控反舰、落点偏三十到一百米，以及热海试验中那家温泉旅馆</span></a>
+    </div>
+
+    <h2>二十四、二战坦克装甲车图集（日本篇·外部文章收录）</h2>
+    <p class="en">XXIV. A Zhihu Photo-Atlas of WWII Japanese Tanks and Armoured Vehicles (Externally Sourced)</p>
+    <div class="toc-grid">
+        <a class="toc-card" href="ch19.html#zhihu-tank-atlas"><strong>二战坦克装甲车图集——日本/意大利篇（知乎专栏文章）</strong><span>作者「爱做梦的蒲公英」，2023-05-07 发布；日本轮式装甲车、轻战车、中战车、自行火炮至百吨超重型车共三十六个型别的参数清单，另按型别各配一张 Wikimedia Commons 公有领域实车照片</span></a>
+    </div>
+
+    <h2>二十五、抗日英烈（1931—1945）</h2>
+    <p class="en">XXV. Chinese Martyrs of the War of Resistance Against Japan (1931–1945)</p>
+    <div class="toc-grid">
+        <a class="toc-card" href="ch20.html#anti-japanese-martyrs"><strong>抗日英烈二十位（组）：左权、杨靖宇、张自忠、赵一曼、八百壮士、白求恩……</strong><span>从太行山十字岭到乌斯浑河，从四行仓库到苏门答腊：将领、士兵、群体、家属、记者与外国友人的身份、殉国时间地点、事迹与史观评述；配图取自 Wikimedia Commons 公有领域，无公开照片的条目如实标注</span></a>
+    </div>
+
+</section>
+</div>
+<script src="common.js"></script>
+<script src="pwa.js"></script>
+</body>
+</html>

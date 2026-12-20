@@ -1,0 +1,25 @@
+{
+  "name": "铭记历史，勿忘国殇 · 十四年抗战史实",
+  "short_name": "铭记1937",
+  "description": "1931—1945 十四年抗战、南京大屠杀与侵华日军暴行史实，支持离线浏览",
+  "start_url": "./?sharecode=DFSME2LEUP",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#1a1a1a",
+  "theme_color": "#8b0000",
+  "lang": "zh-CN",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

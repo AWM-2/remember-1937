@@ -85,3 +85,38 @@
         if (panel.style.display === 'block' && !panel.contains(e.target) && e.target !== btn) panel.style.display = 'none';
     });
 })();
+
+// ===== 克制光晕圆点（鼠标特效） =====
+(function () {
+    // 触屏设备直接跳过，避免残留死光标
+    if (window.matchMedia && window.matchMedia('(hover: none), (pointer: coarse)').matches) return;
+
+    var dot = document.createElement('div');
+    dot.className = 'lw-dot';
+    var ring = document.createElement('div');
+    ring.className = 'lw-ring';
+    document.body.appendChild(dot);
+    document.body.appendChild(ring);
+
+    var x = 0, y = 0, rx = 0, ry = 0;
+
+    window.addEventListener('mousemove', function (e) {
+        x = e.clientX; y = e.clientY;
+        dot.style.left = x + 'px';
+        dot.style.top  = y + 'px';
+    });
+
+    (function loop() {
+        rx += (x - rx) * 0.18;   // 惯性系数，改小更飘、改大更贴
+        ry += (y - ry) * 0.18;
+        ring.style.left = rx + 'px';
+        ring.style.top  = ry + 'px';
+        requestAnimationFrame(loop);
+    })();
+
+    // 悬停在可点击元素上时，光环放大并泛红
+    document.addEventListener('mouseover', function (e) {
+        var hit = e.target.closest('a, button, [role="button"], .tl-node, .toc-card');
+        ring.classList.toggle('hover', !!hit);
+    });
+})();

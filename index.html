@@ -331,6 +331,7 @@
             transform: translateY(-50%);
         }
         .tl-node:hover .tl-dot { transform: translateY(-50%) scale(1.35); }
+    }
     /* ===== 移动端增强 ===== */
     @media (max-width: 600px) {
         /* 长 URL / 英文长词防溢出 */
@@ -346,6 +347,40 @@
         .timeline-wrap > h2 { font-size: 1.4em; }
         .tl-node { padding: 9px 0 9px 30px; }
         .tl-dot { width: 14px; height: 14px; }
+    }
+
+    /* ===== 克制光晕圆点（鼠标特效，庄重金调） ===== */
+    body { cursor: none; }
+    a, button, [role="button"], .tl-node, .toc-card { cursor: none; }
+    .lw-dot {
+        position: fixed; top: 0; left: 0;
+        width: 8px; height: 8px;
+        background: #c9a86a;
+        border-radius: 50%;
+        pointer-events: none;
+        z-index: 99999;
+        transform: translate(-50%, -50%);
+        transition: opacity 0.3s;
+    }
+    .lw-ring {
+        position: fixed; top: 0; left: 0;
+        width: 40px; height: 40px;
+        border: 1.5px solid rgba(201, 168, 106, 0.55);
+        border-radius: 50%;
+        pointer-events: none;
+        z-index: 99998;
+        transform: translate(-50%, -50%);
+        transition: width 0.25s, height 0.25s, background 0.25s, border-color 0.25s;
+    }
+    .lw-ring.hover {
+        width: 58px; height: 58px;
+        border-color: rgba(198, 40, 40, 0.7);
+        background: rgba(198, 40, 40, 0.08);
+    }
+    @media (hover: none), (pointer: coarse) {
+        body { cursor: auto; }
+        a, button, [role="button"], .tl-node, .toc-card { cursor: auto; }
+        .lw-dot, .lw-ring { display: none; }
     }
 
 </style>

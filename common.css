@@ -373,3 +373,39 @@
         a, button, [role="button"], .tl-node, .toc-card { cursor: auto; }
         .lw-dot, .lw-ring { display: none; }
     }
+
+    /* ===== 松花江上 歌曲播放器 ===== */
+    .song-box {
+        margin: 1.6em auto;
+        padding: 1.2em 1.4em;
+        max-width: 760px;
+        border-left: 4px solid #c62828;
+        background-color: #221a1a;
+        border-radius: 0 8px 8px 0;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 16px;
+    }
+    .song-info { flex: 1; min-width: 240px; }
+    .song-title { display: block; font-size: 1.25em; color: #ffb3b3; letter-spacing: 0.05em; }
+    .song-meta { display: block; margin-top: 2px; font-size: 0.85em; color: #c9a84c; }
+    .song-lyric { margin: 0.6em 0 0; font-size: 0.92em; color: #d0c0c0; line-height: 1.8; }
+    .song-play {
+        background-color: #8b0000;
+        color: #fff;
+        border: 1px solid #b71c1c;
+        padding: 10px 20px;
+        border-radius: 6px;
+        cursor: pointer;
+        font-size: 1em;
+        font-family: inherit;
+        white-space: nowrap;
+        transition: background-color 0.2s;
+    }
+    .song-play:hover { background-color: #b71c1c; }
+    .song-play.playing { background-color: #4a4a4a; border-color: #777; }
+    @media (max-width: 600px) {
+        .song-box { flex-direction: column; align-items: stretch; }
+        .song-play { width: 100%; }
+    }

@@ -120,3 +120,31 @@
         ring.classList.toggle('hover', !!hit);
     });
 })();
+
+// ===== 松花江上 歌曲播放器 =====
+(function () {
+    var btn = document.getElementById('songhuajiang-btn');
+    var audio = document.getElementById('songhuajiang');
+    if (!btn || !audio) return;
+
+    function updateLabel(playing) {
+        btn.textContent = playing ? '⏸ 暂停《松花江上》' : '▶ 播放《松花江上》';
+        btn.classList.toggle('playing', playing);
+    }
+
+    btn.addEventListener('click', function () {
+        if (audio.paused) {
+            audio.play().then(function () { updateLabel(true); }).catch(function () {
+                // 自动播放被拦截时，静默失败，等待用户再次点击
+                updateLabel(false);
+            });
+        } else {
+            audio.pause();
+            updateLabel(false);
+        }
+    });
+
+    audio.addEventListener('ended', function () { updateLabel(false); });
+    audio.addEventListener('play', function () { updateLabel(true); });
+    audio.addEventListener('pause', function () { updateLabel(false); });
+})();

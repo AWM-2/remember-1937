@@ -172,7 +172,8 @@
         { btn: 'songhuajiang-btn', audio: 'songhuajiang', title: '《松花江上》' },
         { btn: 'peace-declaration-btn', audio: 'peace-declaration', title: '《和平宣言》领诵' },
         { btn: 'dadao-btn', audio: 'dadao', title: '《大刀进行曲》' },
-        { btn: 'babaizhuangshi-btn', audio: 'babaizhuangshi', title: '《歌八百壮士》' }
+        { btn: 'babaizhuangshi-btn', audio: 'babaizhuangshi', title: '《歌八百壮士》' },
+        { btn: 'xiangzhange-btn', audio: 'xiangzhange', title: '《巷战歌》' }
     ];
     legacyPairs.forEach(function (p) {
         var btn = document.getElementById(p.btn);

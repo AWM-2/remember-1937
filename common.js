@@ -121,64 +121,65 @@
     });
 })();
 
-// ===== 松花江上 歌曲播放器 =====
+// ===== 通用歌曲/领诵播放器（data-song 驱动） =====
+// 用法：<button class="song-play" data-song="audio/xxx.m4a" data-title="《歌名》">▶ 播放《歌名》</button>
 (function () {
-    var btn = document.getElementById('songhuajiang-btn');
-    var audio = document.getElementById('songhuajiang');
-    if (!btn || !audio) return;
+    function bindSong(btn, audio) {
+        var title = btn.getAttribute('data-title') || '';
+        var src = btn.getAttribute('data-song');
 
-    function updateLabel(playing) {
-        btn.textContent = playing ? '⏸ 暂停《松花江上》' : '▶ 播放《松花江上》';
-        btn.classList.toggle('playing', playing);
+        function updateLabel(playing) {
+            btn.textContent = playing ? ('⏸ 暂停' + (title ? ' · ' + title : '')) : ('▶ 播放' + (title ? ' · ' + title : ''));
+            btn.classList.toggle('playing', playing);
+        }
+
+        // 动态创建 audio 元素（无需在 HTML 里手写 <audio>）
+        if (!audio) {
+            audio = document.createElement('audio');
+            audio.preload = 'none';
+            audio.src = src;
+            btn.parentNode.appendChild(audio);
+        }
+
+        btn.addEventListener('click', function () {
+            if (audio.paused) {
+                audio.play().then(function () { updateLabel(true); }).catch(function () {
+                    updateLabel(false);
+                });
+            } else {
+                audio.pause();
+                updateLabel(false);
+            }
+        });
+
+        audio.addEventListener('ended', function () { updateLabel(false); });
+        audio.addEventListener('play', function () { updateLabel(true); });
+        audio.addEventListener('pause', function () { updateLabel(false); });
+        audio.addEventListener('error', function () {
+            btn.textContent = '🎧 音频待补充';
+            btn.disabled = true;
+            btn.style.opacity = '0.5';
+        });
     }
 
-    btn.addEventListener('click', function () {
-        if (audio.paused) {
-            audio.play().then(function () { updateLabel(true); }).catch(function () {
-                // 自动播放被拦截时，静默失败，等待用户再次点击
-                updateLabel(false);
-            });
-        } else {
-            audio.pause();
-            updateLabel(false);
-        }
+    // 1) data-song 属性驱动的新按钮（自动创建 audio）
+    [].forEach.call(document.querySelectorAll('.song-play[data-song]'), function (btn) {
+        bindSong(btn, null);
     });
 
-    audio.addEventListener('ended', function () { updateLabel(false); });
-    audio.addEventListener('play', function () { updateLabel(true); });
-    audio.addEventListener('pause', function () { updateLabel(false); });
-})();
-
-// ===== 和平宣言 领诵播放器 =====
-(function () {
-    var btn = document.getElementById('peace-declaration-btn');
-    var audio = document.getElementById('peace-declaration');
-    if (!btn || !audio) return;
-
-    function updateLabel(playing) {
-        btn.textContent = playing ? '⏸ 暂停领诵' : '▶ 播放《和平宣言》领诵';
-        btn.classList.toggle('playing', playing);
-    }
-
-    btn.addEventListener('click', function () {
-        if (audio.paused) {
-            audio.play().then(function () { updateLabel(true); }).catch(function () {
-                updateLabel(false);
-            });
-        } else {
-            audio.pause();
-            updateLabel(false);
+    // 2) 兼容旧式 id 按钮（已在 HTML 中写死 <audio> 元素）
+    var legacyPairs = [
+        { btn: 'songhuajiang-btn', audio: 'songhuajiang', title: '《松花江上》' },
+        { btn: 'peace-declaration-btn', audio: 'peace-declaration', title: '《和平宣言》领诵' },
+        { btn: 'dadao-btn', audio: 'dadao', title: '《大刀进行曲》' },
+        { btn: 'babaizhuangshi-btn', audio: 'babaizhuangshi', title: '《歌八百壮士》' }
+    ];
+    legacyPairs.forEach(function (p) {
+        var btn = document.getElementById(p.btn);
+        var audio = document.getElementById(p.audio);
+        if (btn && audio) {
+            if (!btn.getAttribute('data-title')) btn.setAttribute('data-title', p.title);
+            bindSong(btn, audio);
         }
-    });
-
-    audio.addEventListener('ended', function () { updateLabel(false); });
-    audio.addEventListener('play', function () { updateLabel(true); });
-    audio.addEventListener('pause', function () { updateLabel(false); });
-
-    // 音频文件尚未就绪时，点击提示等待素材
-    audio.addEventListener('error', function () {
-        btn.textContent = '🎧 领诵音频待补充';
-        btn.disabled = true;
-        btn.style.opacity = '0.5';
     });
 })();

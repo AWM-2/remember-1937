@@ -405,6 +405,20 @@
     }
     .song-play:hover { background-color: #b71c1c; }
     .song-play.playing { background-color: #4a4a4a; border-color: #777; }
+
+    /* ===== 史料视频区块 ===== */
+    .video-box {
+        margin: 1.8em auto;
+        padding: 1.2em 1.4em;
+        max-width: 760px;
+        border-left: 4px solid #c9a86a;
+        background-color: #1e1a1a;
+        border-radius: 0 8px 8px 0;
+    }
+    .video-box .video-title { display: block; font-size: 1.2em; color: #e8c88a; letter-spacing: 0.05em; }
+    .video-box .video-meta { display: block; margin-top: 2px; font-size: 0.85em; color: #c9a84c; }
+    .video-box video { width: 100%; margin-top: 0.9em; border-radius: 6px; background: #000; }
+    .video-box .video-src { display: block; margin-top: 0.6em; font-size: 0.8em; color: #999; }
     @media (max-width: 600px) {
         .song-box { flex-direction: column; align-items: stretch; }
         .song-play { width: 100%; }

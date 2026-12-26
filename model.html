@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3D 模型馆 · 零式战机 - 铭记历史，勿忘国殇</title>
+<meta name="theme-color" content="#8b0000">
+<link rel="stylesheet" href="common.css">
+<style>
+    /* ===== 3D 模型馆专属样式 ===== */
+    body { overflow: hidden; }
+    #stage {
+        position: fixed; inset: 0;
+        background: radial-gradient(ellipse at center, #2a2020 0%, #1a1a1a 60%, #0f0f0f 100%);
+    }
+    canvas { display: block; }
+
+    /* 顶部信息条 */
+    #topbar {
+        position: fixed; top: 0; left: 0; right: 0; z-index: 10;
+        display: flex; align-items: center; justify-content: space-between;
+        padding: 12px 18px;
+        background: linear-gradient(180deg, rgba(15,15,15,.92), rgba(15,15,15,.6) 80%, transparent);
+        pointer-events: none;
+    }
+    #topbar a, #topbar button { pointer-events: auto; }
+    #back-link {
+        color: #ffb3b3; text-decoration: none; font-size: .95em;
+        background: rgba(139,0,0,.35); border: 1px solid #8b0000;
+        padding: 6px 14px; border-radius: 6px;
+    }
+    #back-link:hover { background: rgba(139,0,0,.6); }
+    #model-title { color: #e6e6e6; font-size: 1.1em; letter-spacing: .05em; }
+
+    /* 底部参数面板 */
+    #info-panel {
+        position: fixed; left: 18px; bottom: 18px; z-index: 10;
+        background: rgba(20,16,16,.82); border: 1px solid #8b0000; border-radius: 10px;
+        padding: 14px 18px; max-width: 320px;
+        color: #d0d0d0; font-size: .9em; line-height: 1.7;
+        backdrop-filter: blur(6px);
+    }
+    #info-panel h2 { color: #ef9a9a; font-size: 1.15em; margin: 0 0 6px; border: none; }
+    #info-panel .spec { color: #ffb3b3; }
+    #info-panel .note { color: #999; font-size: .82em; margin-top: 6px; }
+
+    /* 操作提示 */
+    #hint {
+        position: fixed; right: 18px; bottom: 18px; z-index: 10;
+        color: #999; font-size: .82em; text-align: right; line-height: 1.6;
+    }
+    #hint b { color: #ffb3b3; }
+
+    /* 鼠标特效圆点（3D 粒子已在 canvas，此处为备用兜底，移动端隐藏） */
+    @media (max-width: 720px) {
+        #info-panel { max-width: 260px; font-size: .8em; }
+        #hint { display: none; }
+    }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+
+<div id="topbar">
+    <a id="back-link" href="index.html">← 返回目录</a>
+    <span id="model-title">零式舰上战斗机 A6M2（零战二一型）</span>
+    <span style="width:90px;"></span>
+</div>
+
+<div id="info-panel">
+    <h2>三菱 A6M2 零式战机</h2>
+    <div>翼展 <span class="spec">12.0 m</span></div>
+    <div>全长 <span class="spec">9.06 m</span></div>
+    <div>全高 <span class="spec">3.05 m</span></div>
+    <div>发动机 <span class="spec">荣12型（940 hp）</span></div>
+    <div>最大速度 <span class="spec">533 km/h</span></div>
+    <div class="note">※ 模型按史料三视图比例程序化构建（低模）。拖拽旋转，滚轮缩放，移动粒子随鼠标。<br>精准贴图级复原需 Blender 精模，可后续迭代。</div>
+</div>
+
+<div id="hint">
+    <b>🖱 拖拽</b> 旋转视角<br>
+    <b>滚轮</b> 缩放<br>
+    <b>右键拖拽</b> 平移
+</div>
+
+<script type="importmap">
+{
+    "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+    }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+// ===== 场景初始化 =====
+const stage = document.getElementById('stage');
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x141414, 0.018);
+
+const camera = new THREE.PerspectiveCamera(45, stage.clientWidth / stage.clientHeight, 0.1, 200);
+camera.position.set(9, 5, 12);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setSize(stage.clientWidth, stage.clientHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+stage.appendChild(renderer.domElement);
+
+// ===== 灯光 =====
+const ambient = new THREE.AmbientLight(0x404050, 1.2);
+scene.add(ambient);
+const keyLight = new THREE.DirectionalLight(0xffe0c0, 2.2);
+keyLight.position.set(10, 15, 8);
+keyLight.castShadow = true;
+keyLight.shadow.mapSize.set(1024, 1024);
+scene.add(keyLight);
+const rimLight = new THREE.DirectionalLight(0x8b0000, 1.5);
+rimLight.position.set(-8, 3, -6);
+scene.add(rimLight);
+const fillLight = new THREE.DirectionalLight(0x334466, 0.8);
+fillLight.position.set(0, -4, 6);
+scene.add(fillLight);
+
+// ===== 地面（接收阴影，营造展台感） =====
+const ground = new THREE.Mesh(
+    new THREE.CircleGeometry(30, 64),
+    new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.95, metalness: 0.1 })
+);
+ground.rotation.x = -Math.PI / 2;
+ground.position.y = -2.5;
+ground.receiveShadow = true;
+scene.add(ground);
+
+// ===== 零式战机（程序化低模，比例严格按 A6M2） =====
+// 比例基准：翼展 12m → 用单位 1 = 1m，机身长 9.06m
+const planeGroup = new THREE.Group();
+const IJN_GREEN = 0x8a9a5b;      // 旧日本海军灰绿
+const IJN_DARK = 0x5a6a3a;       // 深绿
+const METAL = 0x3a3a3a;
+
+const matBody = new THREE.MeshStandardMaterial({ color: IJN_GREEN, roughness: 0.7, metalness: 0.2 });
+const matDark = new THREE.MeshStandardMaterial({ color: IJN_DARK, roughness: 0.7, metalness: 0.2 });
+const matMetal = new THREE.MeshStandardMaterial({ color: METAL, roughness: 0.4, metalness: 0.7 });
+const matCockpit = new THREE.MeshStandardMaterial({ color: 0x1a2a3a, roughness: 0.3, metalness: 0.6 });
+const matProp = new THREE.MeshStandardMaterial({ color: 0x222222, roughness: 0.5, metalness: 0.5 });
+
+function box(w, h, d, mat, x=0, y=0, z=0) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+    m.position.set(x, y, z);
+    m.castShadow = true;
+    planeGroup.add(m);
+    return m;
+}
+
+// 机身（长度 9.06m，直径约 0.9m）
+const fuselage = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.4, 9.06, 16), matBody);
+fuselage.rotation.x = Math.PI / 2;
+fuselage.castShadow = true;
+planeGroup.add(fuselage);
+
+// 机头整流罩
+const nose = new THREE.Mesh(new THREE.SphereGeometry(0.42, 16, 12), matMetal);
+nose.position.z = 4.55;
+nose.castShadow = true;
+planeGroup.add(nose);
+
+// 座舱（隆起 + 玻璃）
+const canopy = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.45, 1.4), matCockpit);
+canopy.position.set(0, 0.42, 0.6);
+canopy.castShadow = true;
+planeGroup.add(canopy);
+
+// 主翼（翼展 12m，梯形翼）
+const wingShape = new THREE.Shape();
+wingShape.moveTo(0, 0);
+wingShape.lineTo(6.0, 0.2);
+wingShape.lineTo(6.0, -0.15);
+wingShape.lineTo(0, -1.1);
+wingShape.closePath();
+const wingGeo = new THREE.ExtrudeGeometry(wingShape, { depth: 0.12, bevelEnabled: false });
+const mainWing = new THREE.Mesh(wingGeo, matBody);
+mainWing.rotation.y = Math.PI / 2;   // 沿机身轴向展开
+mainWing.position.set(0, 0, 0.3);
+mainWing.castShadow = true;
+planeGroup.add(mainWing);
+
+// 水平尾翼
+box(2.8, 0.1, 0.7, matDark, 0, 0.15, -4.0);
+// 垂直尾翼
+box(0.1, 0.9, 1.0, matDark, 0, 0.55, -4.2);
+
+// 起落架（简化，展开状态）
+const gearMat = new THREE.MeshStandardMaterial({ color: 0x2a2a2a, roughness: 0.6, metalness: 0.4 });
+function gear(x, z) {
+    const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.9, 8), gearMat);
+    strut.position.set(x, -0.45, z);
+    strut.castShadow = true;
+    planeGroup.add(strut);
+    const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.08, 8, 12), gearMat);
+    wheel.position.set(x, -0.88, z);
+    wheel.castShadow = true;
+    planeGroup.add(wheel);
+}
+gear(1.2, 0.3);
+gear(-1.2, 0.3);
+gear(0, -2.5); // 尾轮
+
+// 螺旋桨（贴机头，机头在 z≈4.55）
+const propeller = new THREE.Group();
+propeller.position.z = 4.6;
+const blade1 = box(0.1, 0.02, 1.6, matProp, 0, 0, 0);
+const blade2 = box(0.1, 0.02, 1.6, matProp, 0, 0, 0);
+blade2.rotation.z = Math.PI / 2;
+propeller.add(blade1);
+propeller.add(blade2);
+const hub = new THREE.Mesh(new THREE.SphereGeometry(0.15, 12, 8), matProp);
+propeller.add(hub);
+planeGroup.add(propeller);
+
+// 座舱两侧徽标简化（略，低模不追求细节）
+
+scene.add(planeGroup);
+planeGroup.rotation.y = -0.4;
+
+// ===== 3D 粒子（鼠标交互） =====
+const PARTICLE_COUNT = 600;
+const positions = new Float32Array(PARTICLE_COUNT * 3);
+const velocities = new Float32Array(PARTICLE_COUNT * 3);
+const colors = new Float32Array(PARTICLE_COUNT * 3);
+const COLOR_BASE = new THREE.Color(0xc9a86a); // 暗金
+const COLOR_ACCENT = new THREE.Color(0xc62828); // 暗红
+
+for (let i = 0; i < PARTICLE_COUNT; i++) {
+    positions[i*3]   = (Math.random() - 0.5) * 20;
+    positions[i*3+1] = (Math.random() - 0.5) * 12;
+    positions[i*3+2] = (Math.random() - 0.5) * 12;
+    velocities[i*3]   = (Math.random() - 0.5) * 0.01;
+    velocities[i*3+1] = (Math.random() - 0.5) * 0.01;
+    velocities[i*3+2] = (Math.random() - 0.5) * 0.01;
+    const c = Math.random() > 0.7 ? COLOR_ACCENT : COLOR_BASE;
+    colors[i*3] = c.r; colors[i*3+1] = c.g; colors[i*3+2] = c.b;
+}
+const particleGeo = new THREE.BufferGeometry();
+particleGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+particleGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+const particleMat = new THREE.PointsMaterial({
+    size: 0.06, vertexColors: true, transparent: true, opacity: 0.7,
+    depthWrite: false, blending: THREE.AdditiveBlending
+});
+const particles = new THREE.Points(particleGeo, particleMat);
+scene.add(particles);
+
+// 鼠标 3D 坐标
+const raycaster = new THREE.Raycaster();
+const mouseNDC = new THREE.Vector2();
+const mouseWorld = new THREE.Vector3();
+
+// ===== OrbitControls =====
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+controls.target.set(0, 0, 0);
+controls.minDistance = 4;
+controls.maxDistance = 40;
+controls.maxPolarAngle = Math.PI * 0.85;
+
+// ===== 交互 =====
+window.addEventListener('mousemove', (e) => {
+    mouseNDC.x = (e.clientX / window.innerWidth) * 2 - 1;
+    mouseNDC.y = -(e.clientY / window.innerHeight) * 2 + 1;
+});
+window.addEventListener('resize', () => {
+    camera.aspect = stage.clientWidth / stage.clientHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(stage.clientWidth, stage.clientHeight);
+});
+
+// ===== 动画循环 =====
+const clock = new THREE.Clock();
+function animate() {
+    requestAnimationFrame(animate);
+    const dt = Math.min(clock.getDelta(), 0.05);
+
+    // 螺旋桨旋转
+    propeller.rotation.z += dt * 25;
+
+    // 粒子缓慢漂移 + 鼠标吸引
+    raycaster.setFromCamera(mouseNDC, camera);
+    raycaster.ray.at(15, mouseWorld);  // 距相机 15 单位处的平面
+    const posAttr = particleGeo.attributes.position;
+    for (let i = 0; i < PARTICLE_COUNT; i++) {
+        let x = posAttr.array[i*3], y = posAttr.array[i*3+1], z = posAttr.array[i*3+2];
+        // 向鼠标位置轻微吸引
+        const dx = mouseWorld.x - x, dy = mouseWorld.y - y, dz = mouseWorld.z - z;
+        const dist2 = dx*dx + dy*dy + dz*dz;
+        if (dist2 < 16 && dist2 > 0.0001) {
+            const f = 0.004 / Math.sqrt(dist2);
+            velocities[i*3]   += dx * f;
+            velocities[i*3+1] += dy * f;
+            velocities[i*3+2] += dz * f;
+        }
+        // 速度阻尼
+        velocities[i*3]   *= 0.98;
+        velocities[i*3+1] *= 0.98;
+        velocities[i*3+2] *= 0.98;
+        x += velocities[i*3]; y += velocities[i*3+1]; z += velocities[i*3+2];
+        // 边界回收
+        if (x > 12 || x < -12) velocities[i*3] *= -0.5;
+        if (y > 8 || y < -8) velocities[i*3+1] *= -0.5;
+        if (z > 10 || z < -10) velocities[i*3+2] *= -0.5;
+        posAttr.array[i*3] = x; posAttr.array[i*3+1] = y; posAttr.array[i*3+2] = z;
+    }
+    posAttr.needsUpdate = true;
+
+    controls.update();
+    renderer.render(scene, camera);
+}
+animate();
+</script>
+</body>
+</html>

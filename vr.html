@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>720° 全景展厅 · 铭记历史，勿忘国殇</title>
+<meta name="theme-color" content="#0f0f0f">
+<link rel="stylesheet" href="common.css">
+<style>
+    /* ===== 720° 全景展厅专属样式 ===== */
+    html, body { margin: 0; padding: 0; overflow: hidden; height: 100%;
+        background: #0f0f0f; touch-action: none; }
+    #stage { position: fixed; inset: 0; }
+    canvas { display: block; }
+
+    /* 顶部信息条 */
+    #topbar {
+        position: fixed; top: 0; left: 0; right: 0; z-index: 10;
+        display: flex; align-items: center; justify-content: space-between;
+        padding: 12px 16px;
+        background: linear-gradient(180deg, rgba(10,10,10,.9), rgba(10,10,10,.5) 80%, transparent);
+        pointer-events: none;
+    }
+    #topbar a, #topbar button { pointer-events: auto; }
+    #back-link {
+        color: #ffb3b3; text-decoration: none; font-size: .92em;
+        background: rgba(139,0,0,.35); border: 1px solid #8b0000;
+        padding: 5px 13px; border-radius: 6px;
+    }
+    #scene-title { color: #e6e6e6; font-size: 1.05em; letter-spacing: .08em; }
+    #scene-title small { color: #999; font-weight: normal; }
+
+    /* VR 按钮 */
+    #vr-btn {
+        color: #ffd54f; text-decoration: none; font-size: .92em;
+        background: rgba(60,40,0,.45); border: 1px solid #8a6d2f;
+        padding: 5px 13px; border-radius: 6px; cursor: pointer;
+    }
+    #vr-btn:hover { background: rgba(90,60,0,.6); }
+
+    /* 底部说明 */
+    #hint {
+        position: fixed; left: 16px; bottom: 14px; z-index: 10;
+        color: #999; font-size: .8em; line-height: 1.6;
+        background: rgba(10,10,10,.5); padding: 6px 12px; border-radius: 6px;
+    }
+    #hint b { color: #ffb3b3; }
+
+    /* 场景切换过渡 */
+    #fade {
+        position: fixed; inset: 0; z-index: 20; background: #0f0f0f;
+        opacity: 0; pointer-events: none; transition: opacity .6s ease;
+    }
+    #fade.active { opacity: 1; }
+
+    /* 加载提示 */
+    #loading {
+        position: fixed; inset: 0; z-index: 30; display: flex;
+        align-items: center; justify-content: center; color: #999;
+        font-size: 1em; letter-spacing: .1em; background: #0f0f0f;
+    }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div id="loading">正在进入展厅…</div>
+<div id="fade"></div>
+
+<div id="topbar">
+    <a id="back-link" href="index.html">← 返回目录</a>
+    <span id="scene-title">序厅 <small>· 铭记历史 勿忘国殇</small></span>
+    <button id="vr-btn" type="button">🥽 VR 模式</button>
+</div>
+
+<div id="hint">
+    <b>🖱 拖拽</b> 环顾四周 &nbsp;·&nbsp; <b>👆 点击热点</b> 进入下一展区 &nbsp;·&nbsp; <b>📱 手机</b> 陀螺仪自动转视角<br>
+    视角已锁定垂直 ±60°，自动缓动防眩晕
+</div>
+
+<script type="importmap">
+{
+    "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+    }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+
+// ============================================================
+// 场景配置（素材可替换：以后拿到真实全景图，替换 panorama 字段即可）
+// ============================================================
+const SCENES = [
+    {
+        id: 'prologue',
+        title: '序厅',
+        subtitle: '铭记历史 勿忘国殇',
+        // panorama: 'panoramas/prologue.jpg',  // 真实素材时启用
+        // 程序化生成：用"纪念馆序厅"风格程序化纹理
+        generate: 'hall',
+        hotspots: [
+            { yaw: 0.4, pitch: 0, label: '进入第一展区', target: 'exhibition1', color: '#c9a86a' },
+        ]
+    },
+    {
+        id: 'exhibition1',
+        title: '第一展区',
+        subtitle: '九一八事变与东北沦陷',
+        generate: 'hall',
+        hotspots: [
+            { yaw: -1.8, pitch: 0, label: '返回序厅', target: 'prologue', color: '#c9a86a' },
+            { yaw: 1.6, pitch: 0, label: '进入第二展区', target: 'exhibition2', color: '#c62828' },
+        ]
+    },
+    {
+        id: 'exhibition2',
+        title: '第二展区',
+        subtitle: '卢沟桥事变与全面抗战',
+        generate: 'hall',
+        hotspots: [
+            { yaw: -1.8, pitch: 0, label: '返回第一展区', target: 'exhibition1', color: '#c9a86a' },
+            { yaw: 1.6, pitch: 0, label: '进入尾厅', target: 'epilogue', color: '#c62828' },
+        ]
+    },
+    {
+        id: 'epilogue',
+        title: '尾厅',
+        subtitle: '铭记历史，珍爱和平',
+        generate: 'hall',
+        hotspots: [
+            { yaw: -1.8, pitch: 0, label: '返回第二展区', target: 'exhibition2', color: '#c9a86a' },
+        ]
+    },
+];
+
+// ============================================================
+// 程序化全景纹理生成（无真实素材时的替代，模拟纪念馆展厅）
+// ============================================================
+function generatePanoramaTexture(style) {
+    const W = 2048, H = 1024;
+    const canvas = document.createElement('canvas');
+    canvas.width = W; canvas.height = H;
+    const ctx = canvas.getContext('2d');
+
+    // 基础墙面（深色肃穆）
+    const grad = ctx.createLinearGradient(0, 0, 0, H);
+    grad.addColorStop(0, '#2a2020');
+    grad.addColorStop(0.5, '#1f1818');
+    grad.addColorStop(1, '#141010');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+
+    // 天花板（上部暗色）
+    ctx.fillStyle = '#0d0a0a';
+    ctx.fillRect(0, 0, W, H * 0.28);
+    // 地面（下部）
+    const floorGrad = ctx.createLinearGradient(0, H * 0.72, 0, H);
+    floorGrad.addColorStop(0, '#1a1414');
+    floorGrad.addColorStop(1, '#0e0a0a');
+    ctx.fillStyle = floorGrad;
+    ctx.fillRect(0, H * 0.72, W, H * 0.28);
+
+    // 墙面装饰线条（模拟展板边框）
+    ctx.strokeStyle = '#8b0000';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(W * 0.15, H * 0.38, W * 0.2, H * 0.24);
+    ctx.strokeRect(W * 0.45, H * 0.38, W * 0.2, H * 0.24);
+    ctx.strokeRect(W * 0.75, H * 0.38, W * 0.2, H * 0.24);
+
+    // 展板文字（历史年份，庄严）
+    ctx.fillStyle = '#e6e6e6';
+    ctx.font = 'bold 60px "Microsoft YaHei", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('1931', W * 0.25, H * 0.52);
+    ctx.fillText('1937', W * 0.55, H * 0.52);
+    ctx.fillText('1945', W * 0.85, H * 0.52);
+
+    // 顶部灯光光晕
+    const lightGrad = ctx.createRadialGradient(W*0.5, H*0.15, 10, W*0.5, H*0.15, 300);
+    lightGrad.addColorStop(0, 'rgba(255,220,160,.15)');
+    lightGrad.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = lightGrad;
+    ctx.fillRect(0, 0, W, H*0.5);
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+}
+
+// ============================================================
+// 场景初始化
+// ============================================================
+const stage = document.getElementById('stage');
+const scene = new THREE.Scene();
+
+const camera = new THREE.PerspectiveCamera(75, stage.clientWidth / stage.clientHeight, 0.1, 100);
+camera.position.set(0, 0, 0);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(stage.clientWidth, stage.clientHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+stage.appendChild(renderer.domElement);
+
+// 全景球体
+const sphereGeo = new THREE.SphereGeometry(50, 64, 64);
+const sphereMat = new THREE.MeshBasicMaterial({ side: THREE.BackSide });
+const sphere = new THREE.Mesh(sphereGeo, sphereMat);
+scene.add(sphere);
+
+// ============================================================
+// 视角控制（防眩晕：锁定垂直 ±60°，阻尼缓动）
+// ============================================================
+const view = {
+    yaw: 0,          // 水平角
+    pitch: 0,        // 俯仰角
+    targetYaw: 0,
+    targetPitch: 0,
+};
+const PITCH_LIMIT = THREE.MathUtils.degToRad(60); // 垂直锁定 ±60°
+
+let isDragging = false;
+let lastX = 0, lastY = 0;
+let velocityYaw = 0, velocityPitch = 0; // 惯性
+
+renderer.domElement.addEventListener('pointerdown', (e) => {
+    isDragging = true;
+    lastX = e.clientX; lastY = e.clientY;
+    velocityYaw = 0; velocityPitch = 0;
+    renderer.domElement.setPointerCapture(e.pointerId);
+});
+renderer.domElement.addEventListener('pointermove', (e) => {
+    if (!isDragging) return;
+    const dx = e.clientX - lastX;
+    const dy = e.clientY - lastY;
+    lastX = e.clientX; lastY = e.clientY;
+    view.targetYaw   -= dx * 0.005;
+    view.targetPitch -= dy * 0.005;
+    velocityYaw   = -dx * 0.005;
+    velocityPitch = -dy * 0.005;
+});
+renderer.domElement.addEventListener('pointerup', () => { isDragging = false; });
+
+// 手机陀螺仪（可选增强）
+function initGyro() {
+    if (typeof DeviceOrientationEvent !== 'undefined') {
+        window.addEventListener('deviceorientation', (e) => {
+            if (isDragging) return; // 拖动时陀螺仪让位
+            if (e.alpha === null) return;
+            const yawRad = THREE.MathUtils.degToRad(e.alpha);
+            const pitchRad = THREE.MathUtils.degToRad(e.beta - 45);
+            view.targetYaw = -yawRad;
+            view.targetPitch = THREE.MathUtils.clamp(pitchRad, -PITCH_LIMIT, PITCH_LIMIT);
+        });
+    }
+}
+
+// ============================================================
+// 热点（动线导航）
+// ============================================================
+const hotspotGroup = new THREE.Group();
+scene.add(hotspotGroup);
+
+function buildHotspots(sceneConfig) {
+    // 清空旧热点
+    while (hotspotGroup.children.length) hotspotGroup.remove(hotspotGroup.children[0]);
+
+    sceneConfig.hotspots.forEach(h => {
+        // 热点位置：球面上的点（半径略小于球体，浮在墙面内侧）
+        const r = 48;
+        const phi = THREE.MathUtils.degToRad(90) - h.pitch;  // 极角
+        const theta = h.yaw;                                  // 方位角
+        const x = r * Math.sin(phi) * Math.sin(theta);
+        const y = r * Math.cos(phi);
+        const z = r * Math.sin(phi) * Math.cos(theta);
+
+        // 热点光点
+        const dotGeo = new THREE.SphereGeometry(0.5, 16, 16);
+        const dotMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(h.color) });
+        const dot = new THREE.Mesh(dotGeo, dotMat);
+        dot.position.set(x, y, z);
+        dot.userData = { target: h.target, label: h.label, baseY: y };
+        hotspotGroup.add(dot);
+
+        // 光晕环
+        const ringGeo = new THREE.RingGeometry(0.8, 1.2, 32);
+        const ringMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(h.color), side: THREE.DoubleSide, transparent: true, opacity: 0.6 });
+        const ring = new THREE.Mesh(ringGeo, ringMat);
+        ring.position.set(x, y, z);
+        ring.lookAt(0, 0, 0);
+        hotspotGroup.add(ring);
+    });
+}
+
+// 热点点击检测（射线投射）
+const raycaster = new THREE.Raycaster();
+const mouseNDC = new THREE.Vector2();
+let currentSceneIdx = 0;
+let transitioning = false;
+
+renderer.domElement.addEventListener('click', (e) => {
+    if (isDragging) return; // 拖动不算点击
+    mouseNDC.x = (e.clientX / window.innerWidth) * 2 - 1;
+    mouseNDC.y = -(e.clientY / window.innerHeight) * 2 + 1;
+    raycaster.setFromCamera(mouseNDC, camera);
+    const hits = raycaster.intersectObjects(hotspotGroup.children);
+    if (hits.length && !transitioning) {
+        const dot = hits[0].object;
+        if (dot.userData && dot.userData.target) {
+            switchScene(dot.userData.target);
+        }
+    }
+});
+
+// ============================================================
+// 场景切换（淡入淡出，防眩晕的平滑过渡）
+// ============================================================
+const fadeEl = document.getElementById('fade');
+const sceneTitleEl = document.getElementById('scene-title');
+
+function switchScene(targetId) {
+    const idx = SCENES.findIndex(s => s.id === targetId);
+    if (idx < 0) return;
+    transitioning = true;
+    fadeEl.classList.add('active');
+
+    setTimeout(() => {
+        currentSceneIdx = idx;
+        const cfg = SCENES[idx];
+        // 更新全景纹理
+        sphere.material.map = generatePanoramaTexture(cfg.generate);
+        sphere.material.needsUpdate = true;
+        // 更新标题
+        sceneTitleEl.innerHTML = cfg.title + ' <small>· ' + cfg.subtitle + '</small>';
+        // 重建热点
+        buildHotspots(cfg);
+        // 重置视角朝向（面向热点方向，增强"走进来"的引导感）
+        view.yaw = view.targetYaw = 0;
+        view.pitch = view.targetPitch = 0;
+        velocityYaw = velocityPitch = 0;
+
+        fadeEl.classList.remove('active');
+        setTimeout(() => { transitioning = false; }, 400);
+    }, 600);
+}
+
+// 初始加载
+function initScene(idx) {
+    const cfg = SCENES[idx];
+    sphere.material.map = generatePanoramaTexture(cfg.generate);
+    sphere.material.needsUpdate = true;
+    sceneTitleEl.innerHTML = cfg.title + ' <small>· ' + cfg.subtitle + '</small>';
+    buildHotspots(cfg);
+    document.getElementById('loading').style.display = 'none';
+}
+initScene(0);
+
+// ============================================================
+// VR 按钮（WebXR 预留）
+// ============================================================
+document.getElementById('vr-btn').addEventListener('click', () => {
+    if (navigator.xr && navigator.xr.isSessionSupported) {
+        navigator.xr.isSessionSupported('immersive-vr').then(supported => {
+            if (supported) {
+                alert('VR 设备已检测到！完整 WebXR 支持可在接入真实全景素材后启用。');
+            } else {
+                alert('当前设备/浏览器不支持沉浸式 VR，请使用支持 WebXR 的头显（如 Quest 3）。');
+            }
+        });
+    } else {
+        alert('当前浏览器不支持 WebXR。可用 Chrome 桌面版配合 VR 头显，或直接拖拽旋转观看。');
+    }
+});
+
+// ============================================================
+// 自动运镜（防眩晕的缓动插值）——可选，10 秒无操作后缓慢环顾
+// ============================================================
+let lastInteraction = Date.now();
+let autoPan = false;
+window.addEventListener('pointerdown', () => { lastInteraction = Date.now(); autoPan = false; });
+
+// ============================================================
+// 动画循环
+// ============================================================
+function animate() {
+    requestAnimationFrame(animate);
+
+    // 惯性衰减
+    if (!isDragging) {
+        view.targetYaw   += velocityYaw;
+        view.targetPitch += velocityPitch;
+        velocityYaw   *= 0.92;
+        velocityPitch *= 0.92;
+    }
+
+    // 自动运镜（防眩晕设计：长时间无操作，极缓慢环顾）
+    if (!isDragging && Date.now() - lastInteraction > 12000) {
+        autoPan = true;
+    }
+    if (autoPan && !isDragging) {
+        view.targetYaw += 0.0012;
+    }
+
+    // 俯仰角锁定（防眩晕核心）
+    view.targetPitch = THREE.MathUtils.clamp(view.targetPitch, -PITCH_LIMIT, PITCH_LIMIT);
+
+    // 缓动（阻尼插值，消除急停眩晕）
+    view.yaw   += (view.targetYaw   - view.yaw)   * 0.12;
+    view.pitch += (view.targetPitch - view.pitch) * 0.12;
+
+    // 应用到相机（球心，环顾）
+    const euler = new THREE.Euler(view.pitch, view.yaw, 0, 'YXZ');
+    camera.quaternion.setFromEuler(euler);
+
+    // 热点光晕脉动
+    hotspotGroup.children.forEach((child, i) => {
+        if (child.isMesh && child.geometry.type === 'SphereGeometry') {
+            const s = 1 + Math.sin(Date.now() * 0.003 + i) * 0.25;
+            child.scale.setScalar(s);
+        }
+    });
+
+    renderer.render(scene, camera);
+}
+
+window.addEventListener('resize', () => {
+    camera.aspect = stage.clientWidth / stage.clientHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(stage.clientWidth, stage.clientHeight);
+});
+
+initGyro();
+animate();
+</script>
+</body>
+</html>

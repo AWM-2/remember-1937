@@ -148,3 +148,37 @@
     audio.addEventListener('play', function () { updateLabel(true); });
     audio.addEventListener('pause', function () { updateLabel(false); });
 })();
+
+// ===== 和平宣言 领诵播放器 =====
+(function () {
+    var btn = document.getElementById('peace-declaration-btn');
+    var audio = document.getElementById('peace-declaration');
+    if (!btn || !audio) return;
+
+    function updateLabel(playing) {
+        btn.textContent = playing ? '⏸ 暂停领诵' : '▶ 播放《和平宣言》领诵';
+        btn.classList.toggle('playing', playing);
+    }
+
+    btn.addEventListener('click', function () {
+        if (audio.paused) {
+            audio.play().then(function () { updateLabel(true); }).catch(function () {
+                updateLabel(false);
+            });
+        } else {
+            audio.pause();
+            updateLabel(false);
+        }
+    });
+
+    audio.addEventListener('ended', function () { updateLabel(false); });
+    audio.addEventListener('play', function () { updateLabel(true); });
+    audio.addEventListener('pause', function () { updateLabel(false); });
+
+    // 音频文件尚未就绪时，点击提示等待素材
+    audio.addEventListener('error', function () {
+        btn.textContent = '🎧 领诵音频待补充';
+        btn.disabled = true;
+        btn.style.opacity = '0.5';
+    });
+})();

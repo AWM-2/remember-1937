@@ -409,3 +409,38 @@
         .song-box { flex-direction: column; align-items: stretch; }
         .song-play { width: 100%; }
     }
+
+    /* ===== 《和平宣言》庄重卡片 ===== */
+    .peace-box {
+        margin: 2em auto;
+        padding: 1.6em 1.8em;
+        max-width: 760px;
+        border: 1px solid #5c1010;
+        border-left: 4px solid #c62828;
+        background-color: #1c1414;
+        border-radius: 0 8px 8px 0;
+        text-align: center;
+    }
+    .peace-head { margin-bottom: 1.2em; }
+    .peace-title {
+        display: block;
+        font-size: 1.6em;
+        color: #ffb3b3;
+        letter-spacing: 0.15em;
+        text-shadow: 0 0 12px rgba(198, 40, 40, 0.4);
+    }
+    .peace-meta { display: block; margin-top: 4px; font-size: 0.85em; color: #c9a84c; }
+    .peace-text p {
+        margin: 0.35em 0;
+        font-size: 1.05em;
+        color: #e0c8c8;
+        line-height: 1.9;
+        letter-spacing: 0.08em;
+        font-family: "KaiTi", "STKaiti", "楷体", "Microsoft YaHei", serif;
+    }
+    .peace-box .song-play { margin-top: 1.2em; }
+    @media (max-width: 600px) {
+        .peace-box { padding: 1.2em 1em; }
+        .peace-title { font-size: 1.35em; }
+        .peace-text p { font-size: 0.95em; letter-spacing: 0.04em; }
+    }

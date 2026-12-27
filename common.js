@@ -174,7 +174,8 @@
         { btn: 'dadao-btn', audio: 'dadao', title: '《大刀进行曲》' },
         { btn: 'babaizhuangshi-btn', audio: 'babaizhuangshi', title: '《歌八百壮士》' },
         { btn: 'xiangzhange-btn', audio: 'xiangzhange', title: '《巷战歌》' },
-        { btn: 'baoweinanjing-btn', audio: 'baoweinanjing', title: '《保卫南京》' }
+        { btn: 'baoweinanjing-btn', audio: 'baoweinanjing', title: '《保卫南京》' },
+        { btn: 'bunretsu-btn', audio: 'bunretsu', title: '《分裂行进》' }
     ];
     legacyPairs.forEach(function (p) {
         var btn = document.getElementById(p.btn);

@@ -259,7 +259,8 @@ var UNIT_TYPES = {
     cn_plane:  { side: 'cn', name: '驱逐机队', shape: 'plane',  cost: 4, hp: 85,  atk: 15, rate: 0.85, range: 110, speed: 46, r: 14, splash: 0,  air: 1, desc: '霍克III驱逐机，高速游猎、血薄。' },
     cn_ship:   { side: 'cn', name: '巡洋舰',   shape: 'ship',   cost: 6, hp: 330, atk: 30, rate: 2.80, range: 260, speed: 7,  r: 20, splash: 52, naval: 1, desc: '中山舰/平海号一类江防舰艇，只能部署在江河水面。' },
     jp_plane:  { side: 'jp', name: '轰炸机队', shape: 'plane',  cost: 5, hp: 100, atk: 26, rate: 2.50, range: 170, speed: 38, r: 16, splash: 46, air: 1, desc: '日军舰载/陆攻轰炸机，投弹溅射。' },
-    jp_ship:   { side: 'jp', name: '炮舰',     shape: 'ship',   cost: 6, hp: 350, atk: 33, rate: 2.90, range: 280, speed: 7,  r: 20, splash: 58, naval: 1, desc: '出云号装甲巡洋舰一类，只能部署在江河水面。' }
+    jp_ship:   { side: 'jp', name: '炮舰',     shape: 'ship',   cost: 6, hp: 350, atk: 33, rate: 2.90, range: 280, speed: 7,  r: 20, splash: 58, naval: 1, desc: '出云号装甲巡洋舰一类，只能部署在江河水面。' },
+    jp_tank97: { side: 'jp', name: '97式中战车', shape: 'tank',  cost: 7, hp: 340, atk: 22, rate: 1.05, range: 100, speed: 23, r: 18, splash: 0,  desc: '奇哈中战车：47mm炮、厚装甲，日军装甲主力（1938年起投入战场）。' }
 };
 
 // 江河水域（军舰部署判定）：pts=折线中心线+w 半宽；poly=多边形
@@ -405,7 +406,7 @@ var CAMPAIGNS = {
             ['cn_arty', 165, 255],
             ['cn_trench', 385, 345], ['cn_trench', 415, 360],
             ['jp_inf', 620, 420], ['jp_inf', 680, 370], ['jp_inf', 760, 330], ['jp_inf', 830, 255], ['jp_inf', 690, 445],
-            ['jp_tank', 740, 420], ['jp_tank', 800, 465],
+            ['jp_tank97', 740, 420], ['jp_tank', 800, 465],
             ['jp_arty', 875, 470],
             ['jp_mg', 645, 500],
             ['cn_ship', 250, 485], ['cn_tank', 350, 230], ['cn_plane', 150, 310],
@@ -828,7 +829,19 @@ function drawUnit(g, u) {
     } else if (d.shape === 'tank' || d.shape === 'truck') {
         g.rotate(u.aim);
         if (d.shape === 'tank') {
-            if (u.side === 'jp') {
+            if (u.side === 'jp' && u.type === 'jp_tank97') {
+                // 97式中战车（奇哈）：更大车体 + 车体前机枪 + 大炮塔长47mm炮
+                g.fillStyle = c.dark; roundRect(g, -20, -13, 40, 26, 4); g.fill();
+                g.strokeStyle = c.light; g.lineWidth = 1.7; roundRect(g, -20, -13, 40, 26, 4); g.stroke();
+                g.fillStyle = 'rgba(18,16,14,.85)';
+                for (var wi = -13; wi <= 13; wi += 5) { g.beginPath(); g.arc(wi, 10, 2.5, 0, 6.3); g.fill(); }
+                g.fillStyle = c.main; g.beginPath(); g.arc(-14, 0, 3, 0, 6.3); g.fill();
+                g.fillStyle = c.main; roundRect(g, -6, -9, 15, 18, 4); g.fill();
+                g.strokeStyle = c.light; g.lineWidth = 1.3; roundRect(g, -6, -9, 15, 18, 4); g.stroke();
+                g.strokeStyle = c.light; g.lineWidth = 3; g.beginPath(); g.moveTo(9, 0); g.lineTo(28, 0); g.stroke();
+                g.strokeStyle = 'rgba(40,36,30,.9)'; g.lineWidth = 2;
+                g.beginPath(); g.moveTo(-20, 5); g.lineTo(-24, 5); g.stroke();
+            } else if (u.side === 'jp') {
                 // 日军九五式轻战：圆炮塔 + 长炮管
                 g.fillStyle = c.dark; roundRect(g, -18, -12, 36, 24, 6); g.fill();
                 g.strokeStyle = c.light; g.lineWidth = 1.6; roundRect(g, -18, -12, 36, 24, 6); g.stroke();

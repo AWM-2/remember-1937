@@ -1,0 +1,769 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>物理拆楼 · 抗战建筑结构演示 - 铭记历史，勿忘国殇</title>
+<meta name="description" content="物理拆楼互动演示：用 Matter.js 物理引擎复原平型关、台儿庄、淞沪、南京、武汉、百团大战战场建筑结构，点击投弹，观察真实物理倒塌。">
+<meta name="theme-color" content="#8b0000">
+<style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; }
+    body {
+        background-color: #161313;
+        background-image: radial-gradient(ellipse at 50% 0%, #2b1c1c 0%, #161313 55%);
+        color: #e6e6e6;
+        font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+        line-height: 1.6;
+        min-height: 100vh;
+    }
+    a { color: #ffb3b3; }
+    button { font-family: inherit; }
+
+    /* ==== 顶栏 ==== */
+    .dm-top {
+        position: sticky; top: 0; z-index: 30;
+        display: flex; align-items: center; gap: 14px;
+        padding: 11px 18px;
+        background: rgba(15, 12, 12, .92);
+        border-bottom: 1px solid #3a1c1c;
+        backdrop-filter: blur(4px);
+    }
+    .dm-back {
+        color: #ffb3b3; text-decoration: none; font-size: .9em;
+        background: rgba(139, 0, 0, .35); border: 1px solid #7a1b1b;
+        padding: 5px 12px; border-radius: 6px; white-space: nowrap;
+    }
+    .dm-back:hover { background: rgba(183, 28, 28, .55); }
+    .dm-title { color: #f3d9a4; font-size: 1.1em; letter-spacing: .08em; font-weight: 700; white-space: nowrap; }
+    .dm-sub { margin-left: auto; color: #9a8f85; font-size: .8em; white-space: nowrap; }
+
+    /* ==== 主布局 ==== */
+    .dm-wrap {
+        display: grid;
+        grid-template-columns: 270px minmax(0, 1fr);
+        gap: 14px;
+        padding: 14px 16px 30px;
+        max-width: 1340px;
+        margin: 0 auto;
+        align-items: start;
+    }
+    .dm-side {
+        background: #221c1c;
+        border: 1px solid #452424;
+        border-radius: 10px;
+        padding: 12px;
+    }
+    .dm-side h3 { margin: 0 0 8px; font-size: .9em; color: #f0d9a8; letter-spacing: .06em; }
+
+    .camp-btn {
+        display: flex; justify-content: space-between; align-items: center; gap: 8px;
+        width: 100%; text-align: left;
+        background: #241d1d; border: 1px solid #402525; color: #d8d0c8;
+        border-radius: 8px; padding: 7px 10px; margin-bottom: 6px;
+        cursor: pointer; font-size: .92em; transition: background .15s, border-color .15s;
+    }
+    .camp-btn small { color: #948a80; font-size: .78em; white-space: nowrap; }
+    .camp-btn:hover { background: #2e2222; }
+    .camp-btn.on { background: #3d1a1a; border-color: #b33333; color: #ffe0e0; }
+    .camp-btn.on small { color: #e6a9a9; }
+
+    .brief { margin-top: 10px; border-top: 1px dashed #3f2a2a; padding-top: 10px; }
+    .brief-name { color: #ffd7a8; font-weight: 700; font-size: 1.05em; }
+    .brief-date { color: #c99d5f; font-size: .82em; margin-bottom: 6px; }
+    .brief p { margin: .45em 0; font-size: .84em; color: #c9c0b6; line-height: 1.65; }
+    .brief-hist { color: #d8c7b0 !important; }
+    .brief-hist b { color: #ff9c8a; }
+    .brief-link {
+        display: inline-block; margin-top: 6px; font-size: .82em; color: #ffb3b3;
+        border-bottom: 1px dashed #a55; text-decoration: none;
+    }
+
+    /* ==== 舞台 ==== */
+    .dm-stage { min-width: 0; }
+    .dm-hud {
+        display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+        margin-bottom: 10px; font-size: .92em; color: #e8d6b8;
+    }
+    .dm-hud b { color: #ffcf8a; }
+    .dm-ammo { display: inline-flex; align-items: center; gap: 4px; }
+    .dm-shell-dot {
+        display: inline-block; width: 9px; height: 16px; border-radius: 3px;
+        background: #e0b766; box-shadow: 0 0 5px rgba(224,183,102,.5);
+    }
+    .dm-shell-dot.used { background: #4a3c33; box-shadow: none; }
+    .dm-bar {
+        position: relative; flex: 1; min-width: 120px; max-width: 300px; height: 12px;
+        background: #2a2222; border: 1px solid #4a2c2c; border-radius: 7px; overflow: hidden;
+    }
+    .dm-bar i {
+        display: block; height: 100%; width: 0%;
+        background: linear-gradient(90deg, #c9a86a, #e05545);
+        transition: width .25s ease;
+    }
+    .dm-bar .dm-goal {
+        position: absolute; top: -1px; bottom: -1px; width: 2px;
+        background: rgba(255,255,255,.65);
+    }
+    .dm-controls { display: flex; gap: 8px; }
+    .dm-btn {
+        background: #2a2222; color: #e2d6c8; border: 1px solid #5a3030;
+        border-radius: 7px; padding: 6px 13px; font-size: .88em; cursor: pointer;
+        transition: background .15s, border-color .15s;
+    }
+    .dm-btn:hover { background: #382929; }
+    .dm-btn.primary { background: #9b1111; border-color: #c62828; color: #fff; font-weight: 700; }
+    .dm-btn.primary:hover { background: #b71c1c; }
+    .dm-btn:disabled { opacity: .45; cursor: not-allowed; }
+
+    .dm-canvas-wrap {
+        position: relative; border: 1px solid #5a2a2a; border-radius: 10px;
+        overflow: hidden; background: #0f0d0c;
+        box-shadow: 0 6px 24px rgba(0, 0, 0, .45);
+    }
+    #cv { display: block; width: 100%; height: auto; touch-action: none; cursor: crosshair; }
+    #toast {
+        position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%) translateY(8px);
+        background: rgba(20, 14, 12, .9); border: 1px solid #a26b3d; color: #ffd9a8;
+        padding: 6px 16px; border-radius: 20px; font-size: .85em; white-space: nowrap;
+        opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; max-width: 92%;
+        overflow: hidden; text-overflow: ellipsis;
+    }
+    #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    #result {
+        display: none; margin-top: 12px; padding: 14px 18px;
+        background: #201a18; border: 1px solid #7a2a2a; border-left: 4px solid #c9a86a; border-radius: 8px;
+    }
+    #result.show { display: block; }
+    #result.win { border-left-color: #e05545; }
+    #result.lose { border-left-color: #7d9cbd; }
+    .res-head { font-size: 1.15em; font-weight: 700; color: #ffd7a8; letter-spacing: .05em; }
+    .res-line { font-size: .88em; color: #cfc4b6; margin-top: 4px; }
+    .res-hist { font-size: .9em; color: #d8c7b0; margin-top: 8px; }
+    .res-hist b { color: #ff9c8a; }
+    .res-note { font-size: .78em; color: #8b8177; margin-top: 8px; }
+
+    .dm-hint { font-size: .8em; color: #9b9088; margin-top: 8px; line-height: 1.7; }
+    .dm-foot { text-align: center; color: #6f665e; font-size: .76em; padding: 0 16px 24px; }
+
+    @media (max-width: 900px) {
+        .dm-wrap { grid-template-columns: 1fr; }
+        .dm-sub { display: none; }
+        .camp-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 6px; }
+        .camp-btn { margin-bottom: 0; }
+    }
+    @media (max-width: 560px) {
+        .dm-wrap { padding: 10px 10px 24px; gap: 10px; }
+        .dm-title { font-size: .95em; }
+        .dm-btn { padding: 6px 10px; font-size: .82em; }
+    }
+</style>
+</head>
+<body>
+
+<header class="dm-top">
+    <a class="dm-back" href="index.html">← 返回主站</a>
+    <div class="dm-title">💥 物理拆楼 · 抗战建筑结构演示</div>
+    <div class="dm-sub">点哪炸哪 · Matter.js 刚体物理 · 楼房真塌</div>
+</header>
+
+<main class="dm-wrap">
+    <aside class="dm-side">
+        <h3>选择关卡</h3>
+        <div class="camp-list" id="campList"></div>
+        <div class="brief" id="brief"></div>
+        <p class="dm-hint">
+            操作：在右侧建筑上点一下 = 投掷一发炮弹，命中处爆炸产生冲击波，砖块失去支撑便会真实倒塌。<br>
+            每关炮弹有限，把建筑破坏度打到目标线以上即过关。
+        </p>
+    </aside>
+
+    <section class="dm-stage">
+        <div class="dm-hud">
+            <span id="hudName"></span>
+            <span class="dm-ammo" id="hudAmmo"></span>
+            <span>破坏度 <b id="hudPct">0%</b></span>
+            <div class="dm-bar"><i id="hudFill"></i><span class="dm-goal" id="hudGoal"></span></div>
+            <div class="dm-controls">
+                <button id="btnReset" class="dm-btn" type="button">↺ 重置</button>
+            </div>
+        </div>
+        <div class="dm-canvas-wrap">
+            <canvas id="cv"></canvas>
+            <div id="toast"></div>
+        </div>
+        <div id="result"></div>
+    </section>
+</main>
+<div class="dm-foot">历史教育互动演示 · 建筑为示意结构模型，物理效果由 Matter.js 刚体引擎实时计算，仅作理解与原型的趣味演示</div>
+
+<script src="vendor/matter.min.js"></script>
+<script>
+"use strict";
+
+// ===================== PHYS-CORE-BEGIN =====================
+// 纯逻辑核心：依赖全局 Matter，可独立做无头测试
+var GY = 540;
+var MAT = {
+    brick:    { fill: '#9b4d38', edge: '#5d2c1f', density: 0.0022 },
+    stone:    { fill: '#8a8b84', edge: '#54554f', density: 0.0030 },
+    wood:     { fill: '#9a7040', edge: '#5c4020', density: 0.0012 },
+    concrete: { fill: '#777c80', edge: '#43474b', density: 0.0036 },
+    sand:     { fill: '#b09a62', edge: '#6e5f39', density: 0.0016 },
+    crate:    { fill: '#8f6a3c', edge: '#57401f', density: 0.0014 }
+};
+
+// 砌墙：从 baseY 往上码 cols 列 x rows 层
+function wallSpecs(out, cx, baseY, cols, rows, bw, bh, mat) {
+    for (var r = 0; r < rows; r++) {
+        for (var c = 0; c < cols; c++) {
+            out.push({ x: cx - cols * bw / 2 + bw / 2 + c * bw, y: baseY - bh / 2 - r * bh, w: bw - 0.4, h: bh - 0.4, mat: mat });
+        }
+    }
+}
+// 三角屋顶：逐层收窄
+function roofSpecs(out, cx, baseY, cols, bw, bh, mat) {
+    for (var r = 0, n = cols; n - r * 2 > 0; r++) {
+        var len = n - r * 2;
+        for (var c = 0; c < len; c++) {
+            out.push({ x: cx - len * bw / 2 + bw / 2 + c * bw, y: baseY - bh / 2 - r * bh, w: bw - 0.4, h: bh - 0.4, mat: mat });
+        }
+    }
+}
+// 货箱堆：从地面码 cols x rows 个 32x25 木箱
+function crateSpecs(out, cx, cols, rows) {
+    for (var r = 0; r < rows; r++) {
+        for (var c = 0; c < cols; c++) {
+            out.push({ x: cx - cols * 34 / 2 + 17 + c * 34, y: GY - 13 - r * 26, w: 32, h: 25, mat: 'crate' });
+        }
+    }
+}
+
+var CAMPAIGNS = {
+    pingxing: {
+        name: '平型关大捷', date: '1937.9.25', link: 'ch04.html#tl-34',
+        brief: '八路军第115师在乔沟谷道两侧山地设伏，袭击日军第5师团辎重车队。',
+        history: '八路军在平型关东北公路两侧设伏，歼敌1000余人，击毁汽车百余辆，取得全国抗战以来第一个大胜仗。',
+        ammo: 3, target: 50,
+        build: function (s) {
+            crateSpecs(s, 510, 5, 3);
+            wallSpecs(s, 700, GY, 3, 4, 30, 20, 'stone');
+            roofSpecs(s, 700, GY - 80, 4, 23, 12, 'wood');
+        }
+    },
+    taierzhuang: {
+        name: '台儿庄大捷', date: '1938.3.16—4.7', link: 'ch01.html#battle-taierzhuang',
+        brief: '台儿庄城内巷战反复拉锯，中国守军依托城寨房屋死守，外围部队侧击合围。',
+        history: '中国军队在台儿庄与日军展开巷战，激战月余，歼敌1万余人，取得正面战场的重大胜利。',
+        ammo: 3, target: 60,
+        build: function (s) {
+            wallSpecs(s, 520, GY, 6, 8, 26, 14, 'brick');
+            roofSpecs(s, 520, GY - 112, 6, 26, 12, 'wood');
+            wallSpecs(s, 760, GY, 5, 6, 26, 14, 'brick');
+            roofSpecs(s, 760, GY - 84, 5, 26, 12, 'wood');
+            wallSpecs(s, 640, GY, 4, 2, 28, 11, 'sand');
+        }
+    },
+    songhu: {
+        name: '淞沪会战', date: '1937.8.13—11.12', link: 'ch01.html#battle-songhu',
+        brief: '淞沪河网密布、市区街巷纵横，中国军队凭阵地工事顽强抵抗日军海空火力与战车强攻。',
+        history: '中国军队血战三个月，11月12日上海失陷，但粉碎了日军“三个月灭亡中国”的狂妄企图。',
+        ammo: 4, target: 55,
+        build: function (s) {
+            wallSpecs(s, 600, GY, 8, 12, 26, 14, 'brick');
+            wallSpecs(s, 790, GY, 5, 8, 26, 14, 'brick');
+            wallSpecs(s, 460, GY, 5, 2, 28, 11, 'sand');
+        }
+    },
+    nanjing: {
+        name: '南京保卫战', date: '1937.12.1—12.13', link: 'ch01.html#battle-nanjing',
+        brief: '南京城墙与紫金山为天然屏障，中国守军依托城防工事，抵抗日军从东、南方向的进攻。',
+        history: '12月13日南京沦陷，日军随即展开长达六周的大屠杀，30余万同胞遇难。',
+        ammo: 3, target: 60,
+        build: function (s) {
+            wallSpecs(s, 620, GY, 14, 6, 34, 18, 'stone');
+            wallSpecs(s, 620, GY - 108, 5, 3, 24, 13, 'wood');
+            roofSpecs(s, 620, GY - 108 - 39, 5, 24, 12, 'brick');
+        }
+    },
+    wuhan: {
+        name: '武汉会战', date: '1938.6.12—10.25', link: 'ch01.html#battle-wuhan',
+        brief: '战场沿长江两岸展开，湖泊丘陵交错。中国军队节节抵抗，逐次消耗日军有生力量。',
+        history: '武汉会战历时四个半月，毙伤日军万人以上，10月25日武汉失守；抗战由此进入相持阶段。',
+        ammo: 2, target: 70,
+        build: function (s) {
+            wallSpecs(s, 620, GY, 6, 4, 44, 22, 'concrete');
+            wallSpecs(s, 620, GY - 88, 4, 2, 28, 11, 'sand');
+            wallSpecs(s, 420, GY, 4, 2, 28, 11, 'sand');
+        }
+    },
+    baituan: {
+        name: '百团大战', date: '1940.8.20—1941.1', link: 'ch01.html#battle-baituan',
+        brief: '八路军在正太铁路沿线同时发起破袭战：拆铁路、炸桥梁、拔据点，日军沿铁路线布防。',
+        history: '百团大战打击了日军“囚笼政策”，振奋了全国抗战信心；具体战果与伤亡统计各家说法不一。',
+        ammo: 3, target: 60,
+        build: function (s) {
+            wallSpecs(s, 520, GY, 2, 4, 22, 20, 'stone');
+            wallSpecs(s, 680, GY, 2, 4, 22, 20, 'stone');
+            for (var i = 0; i < 12; i++) s.push({ x: 487 + i * 22, y: GY - 80 - 7, w: 21.6, h: 14, mat: 'stone' });
+            wallSpecs(s, 680, GY - 94, 2, 4, 22, 14, 'brick');
+            wallSpecs(s, 400, GY, 3, 2, 28, 11, 'sand');
+        }
+    }
+};
+
+function createWorld(key) {
+    var engine = Matter.Engine.create();
+    engine.enableSleeping = true;
+    engine.positionIterations = 10;
+    engine.velocityIterations = 8;
+    engine.gravity.y = 1;
+
+    var ground = Matter.Bodies.rectangle(480, GY + 40, 4000, 80, { isStatic: true, friction: 0.9 });
+    var specs = [];
+    CAMPAIGNS[key].build(specs);
+    var blocks = specs.map(function (sp) {
+        var b = Matter.Bodies.rectangle(sp.x, sp.y, sp.w, sp.h, {
+            friction: 0.9, frictionStatic: 1.2, restitution: 0.02,
+            density: MAT[sp.mat].density, sleepThreshold: 30
+        });
+        b.dm = { w: sp.w, h: sp.h, mat: sp.mat };
+        return b;
+    });
+    Matter.Composite.add(engine.world, [ground].concat(blocks));
+
+    // 预热沉降，让建筑自然落稳，再记录基准位姿
+    for (var i = 0; i < 90; i++) Matter.Engine.update(engine, 1000 / 60);
+    blocks.forEach(function (b) { b.dm.sx = b.position.x; b.dm.sy = b.position.y; b.dm.sa = b.angle; });
+
+    return { engine: engine, blocks: blocks, ground: ground, key: key };
+}
+
+// 爆炸冲击波：半径 R 内按距离衰减施加冲量
+function blastWorld(w, x, y, R, power) {
+    var hit = 0;
+    for (var i = 0; i < w.blocks.length; i++) {
+        var b = w.blocks[i];
+        var dx = b.position.x - x, dy = b.position.y - y;
+        var d = Math.sqrt(dx * dx + dy * dy) || 1;
+        if (d > R) continue;
+        Matter.Sleeping.set(b, false);
+        var f = 1 - d / R;
+        var dv = power * f;
+        Matter.Body.setVelocity(b, {
+            x: b.velocity.x + dx / d * dv,
+            y: b.velocity.y + dy / d * dv - f * dv * 0.25
+        });
+        hit++;
+    }
+    return hit;
+}
+
+// 破坏度：相对沉降后的基准位姿，位移 > 10px 或转角 > 0.15rad 视为损毁
+function damagePct(w) {
+    var n = 0;
+    for (var i = 0; i < w.blocks.length; i++) {
+        var b = w.blocks[i];
+        var dx = b.position.x - b.dm.sx, dy = b.position.y - b.dm.sy;
+        if (dx * dx + dy * dy > 100 || Math.abs(b.angle - b.dm.sa) > 0.15) n++;
+    }
+    return n / w.blocks.length;
+}
+// ===================== PHYS-CORE-END =====================
+
+// ===================== 渲染 =====================
+var MAP_W = 960, MAP_H = 600;
+var DPR = Math.min(2, window.devicePixelRatio || 1);
+var cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+cv.width = MAP_W * DPR; cv.height = MAP_H * DPR;
+ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+
+var CANNON = { x: 74, y: GY - 26 };
+var state = {
+    key: 'pingxing',
+    ammo: 0,
+    used: 0,
+    world: null,
+    phase: 'aim',      // aim | flying | settling | over
+    shell: null,
+    effects: [],
+    particles: [],
+    shake: 0,
+    hover: { x: 0, y: 0, in: false },
+    pct: 0,
+    win: false,
+    resultShown: false,
+    settleTimer: 0
+};
+
+function $(id) { return document.getElementById(id); }
+
+var toastTimer = null;
+function toast(msg) {
+    var t = $('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.classList.remove('show'); }, 1900);
+}
+
+function renderCampaigns() {
+    var wrap = $('campList');
+    wrap.innerHTML = '';
+    Object.keys(CAMPAIGNS).forEach(function (k) {
+        var c = CAMPAIGNS[k];
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'camp-btn' + (state.key === k ? ' on' : '');
+        b.innerHTML = '<span>' + c.name + '</span><small>' + c.date + '</small>';
+        b.addEventListener('click', function () { loadCampaign(k); });
+        wrap.appendChild(b);
+    });
+}
+
+function renderBrief() {
+    var c = CAMPAIGNS[state.key];
+    $('brief').innerHTML =
+        '<div class="brief-name">' + c.name + '</div>' +
+        '<div class="brief-date">' + c.date + '</div>' +
+        '<p>' + c.brief + '</p>' +
+        '<p class="brief-hist"><b>史实：</b>' + c.history + '</p>' +
+        '<a class="brief-link" href="' + c.link + '">查看史料章节 →</a>';
+}
+
+function updateHud() {
+    var c = CAMPAIGNS[state.key];
+    $('hudName').innerHTML = c.name + '（' + c.date + '）';
+    var dots = '';
+    for (var i = 0; i < c.ammo; i++) dots += '<span class="dm-shell-dot' + (i < state.used ? ' used' : '') + '"></span>';
+    $('hudAmmo').innerHTML = '炮弹 ' + dots;
+    var pct = Math.round(state.pct * 100);
+    $('hudPct').textContent = pct + '% / 目标 ' + c.target + '%';
+    $('hudFill').style.width = Math.min(100, pct) + '%';
+    $('hudGoal').style.left = c.target + '%';
+}
+
+function clearResult() {
+    var el = $('result');
+    el.className = ''; el.innerHTML = '';
+}
+
+function showResult() {
+    var c = CAMPAIGNS[state.key];
+    var pct = Math.round(state.pct * 100);
+    var el = $('result');
+    el.className = 'show ' + (state.win ? 'win' : 'lose');
+    el.innerHTML =
+        '<div class="res-head">' + (state.win ? '✅ 建筑已被摧毁（破坏度 ' + pct + '%）' : '❌ 未达目标（破坏度 ' + pct + '%，目标 ' + c.target + '%）') + '</div>' +
+        '<div class="res-line">用了 ' + state.used + ' / ' + c.ammo + ' 发炮弹</div>' +
+        '<div class="res-hist"><b>史实对照：</b>' + c.history + '</div>' +
+        '<div class="res-note">建筑为示意结构模型，物理效果由刚体引擎实时模拟；点击左侧「重置」可再试一次。</div>';
+}
+
+function loadCampaign(key) {
+    state.key = key;
+    state.world = createWorld(key);
+    state.ammo = CAMPAIGNS[key].ammo;
+    state.used = 0;
+    state.phase = 'aim';
+    state.shell = null;
+    state.effects = [];
+    state.particles = [];
+    state.shake = 0;
+    state.pct = damagePct(state.world);
+    state.win = false;
+    state.resultShown = false;
+    state.settleTimer = 0;
+    clearResult();
+    renderCampaigns();
+    renderBrief();
+    updateHud();
+}
+
+// ===== 背景绘制 =====
+function drawBackground() {
+    var g = ctx;
+    var grad = g.createLinearGradient(0, 0, 0, MAP_H);
+    grad.addColorStop(0, '#161019');
+    grad.addColorStop(0.55, '#2a1c1c');
+    grad.addColorStop(1, '#1a1310');
+    g.fillStyle = grad;
+    g.fillRect(0, 0, MAP_W, MAP_H);
+
+    // 远山剪影
+    g.fillStyle = 'rgba(28, 24, 26, .9)';
+    g.beginPath();
+    g.moveTo(0, GY);
+    var pts = [[0, 420], [90, 380], [180, 400], [260, 350], [350, 390], [420, 340], [500, 380], [600, 330], [700, 370], [790, 320], [880, 360], [960, 330]];
+    for (var i = 0; i < pts.length; i++) g.lineTo(pts[i][0], pts[i][1]);
+    g.lineTo(MAP_W, GY); g.closePath(); g.fill();
+
+    // 地面
+    g.fillStyle = '#241b14';
+    g.fillRect(0, GY, MAP_W, MAP_H - GY);
+    g.fillStyle = '#3a2b20';
+    g.fillRect(0, GY, MAP_W, 4);
+    g.fillStyle = 'rgba(120, 95, 60, .18)';
+    for (var x = 0; x < MAP_W; x += 46) g.fillRect(x + (x % 3) * 6, GY + 12 + (x % 5) * 4, 22, 2);
+}
+
+function drawCannon() {
+    var g = ctx;
+    g.save();
+    g.translate(CANNON.x, CANNON.y);
+    // 炮架
+    g.fillStyle = '#2c221d';
+    g.beginPath(); g.arc(0, 14, 15, 0, 6.3); g.fill();
+    g.strokeStyle = '#5b4636'; g.lineWidth = 2.5;
+    g.beginPath(); g.arc(0, 14, 15, 0, 6.3); g.stroke();
+    g.fillStyle = '#3a2c22';
+    g.beginPath(); g.arc(0, 14, 5, 0, 6.3); g.fill();
+    // 炮管指向右上方
+    g.strokeStyle = '#6b5642'; g.lineWidth = 7; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(0, 6); g.lineTo(40, -16); g.stroke();
+    g.strokeStyle = '#8d7459'; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(4, 2); g.lineTo(40, -19); g.stroke();
+    g.restore();
+}
+
+function drawBlocks() {
+    var g = ctx, blocks = state.world.blocks;
+    for (var i = 0; i < blocks.length; i++) {
+        var b = blocks[i], d = b.dm;
+        var m = MAT[d.mat];
+        g.save();
+        g.translate(b.position.x, b.position.y);
+        g.rotate(b.angle);
+        g.fillStyle = m.fill;
+        g.fillRect(-d.w / 2, -d.h / 2, d.w, d.h);
+        // 顶部高光 / 底部阴影，假装有厚度
+        g.fillStyle = 'rgba(255,255,255,.10)';
+        g.fillRect(-d.w / 2, -d.h / 2, d.w, Math.min(3, d.h / 3));
+        g.fillStyle = 'rgba(0,0,0,.22)';
+        g.fillRect(-d.w / 2, d.h / 2 - Math.min(3, d.h / 3), d.w, Math.min(3, d.h / 3));
+        g.strokeStyle = m.edge; g.lineWidth = 1;
+        g.strokeRect(-d.w / 2, -d.h / 2, d.w, d.h);
+        g.restore();
+    }
+}
+
+function drawEffects() {
+    var g = ctx;
+    for (var i = 0; i < state.effects.length; i++) {
+        var e = state.effects[i], k = Math.min(1, e.t / e.dur);
+        g.save();
+        if (e.kind === 'boom') {
+            g.globalAlpha = 1 - k;
+            var rad = e.r * (0.3 + 0.7 * k);
+            var gr = g.createRadialGradient(e.x, e.y, 0, e.x, e.y, rad);
+            gr.addColorStop(0, 'rgba(255,230,160,.9)');
+            gr.addColorStop(0.35, 'rgba(255,150,60,.55)');
+            gr.addColorStop(1, 'rgba(255,90,30,0)');
+            g.fillStyle = gr;
+            g.beginPath(); g.arc(e.x, e.y, rad, 0, 6.3); g.fill();
+            g.strokeStyle = 'rgba(255,200,130,.85)'; g.lineWidth = 2;
+            g.beginPath(); g.arc(e.x, e.y, rad * 0.8, 0, 6.3); g.stroke();
+        } else if (e.kind === 'flash') {
+            g.globalAlpha = (1 - k) * 0.9;
+            g.fillStyle = '#fff2c4';
+            g.beginPath(); g.arc(e.x, e.y, 26 * (1 - k * 0.6), 0, 6.3); g.fill();
+        }
+        g.restore();
+    }
+    // 粒子
+    for (var j = 0; j < state.particles.length; j++) {
+        var p = state.particles[j];
+        g.globalAlpha = Math.max(0, 1 - p.t / p.dur);
+        g.fillStyle = p.color;
+        g.fillRect(p.x, p.y, p.s, p.s);
+    }
+    g.globalAlpha = 1;
+}
+
+function drawShell() {
+    if (!state.shell) return;
+    var s = state.shell, k = Math.min(1, s.t / s.dur);
+    var g = ctx;
+    // 轨迹残影
+    for (var i = 1; i <= 5; i++) {
+        var kk = Math.max(0, k - i * 0.03);
+        var px = s.x1 + (s.x2 - s.x1) * kk;
+        var py = s.y1 + (s.y2 - s.y1) * kk - Math.sin(Math.PI * kk) * 110;
+        g.fillStyle = 'rgba(255, 200, 120,' + (0.28 - i * 0.045) + ')';
+        g.beginPath(); g.arc(px, py, 4 - i * 0.5, 0, 6.3); g.fill();
+    }
+    var x = s.x1 + (s.x2 - s.x1) * k;
+    var y = s.y1 + (s.y2 - s.y1) * k - Math.sin(Math.PI * k) * 110;
+    g.fillStyle = '#ffe0a0';
+    g.beginPath(); g.arc(x, y, 5, 0, 6.3); g.fill();
+    g.fillStyle = 'rgba(255,160,80,.5)';
+    g.beginPath(); g.arc(x, y, 9, 0, 6.3); g.fill();
+}
+
+function drawAim() {
+    if (state.phase !== 'aim' || !state.hover.in) return;
+    var g = ctx, x = state.hover.x, y = state.hover.y;
+    g.save();
+    g.strokeStyle = 'rgba(255, 224, 138, .75)'; g.lineWidth = 1.4;
+    g.beginPath(); g.arc(x, y, 18, 0, 6.3); g.stroke();
+    g.beginPath(); g.moveTo(x - 26, y); g.lineTo(x - 10, y); g.moveTo(x + 10, y); g.lineTo(x + 26, y);
+    g.moveTo(x, y - 26); g.lineTo(x, y - 10); g.moveTo(x, y + 10); g.lineTo(x, y + 26); g.stroke();
+    // 爆炸半径虚线圈
+    g.globalAlpha = .25; g.setLineDash([5, 6]);
+    g.beginPath(); g.arc(x, y, 170, 0, 6.3); g.stroke();
+    g.restore();
+}
+
+function render() {
+    ctx.save();
+    if (state.shake > 0.3) {
+        ctx.translate((Math.random() - 0.5) * state.shake, (Math.random() - 0.5) * state.shake);
+    }
+    drawBackground();
+    drawCannon();
+    drawBlocks();
+    drawEffects();
+    drawShell();
+    drawAim();
+    ctx.restore();
+}
+
+// ===== 开炮 =====
+function fireAt(x, y) {
+    if (state.phase !== 'aim') return;
+    var c = CAMPAIGNS[state.key];
+    if (state.used >= c.ammo) return;
+    state.used++;
+    state.phase = 'flying';
+    state.shell = { x1: CANNON.x + 34, y1: CANNON.y - 26, x2: x, y2: y, t: 0, dur: 0.5 };
+    updateHud();
+}
+
+function explode(x, y) {
+    var R = 170, power = 11;
+    state.effects.push({ kind: 'boom', x: x, y: y, t: 0, dur: 0.75, r: R });
+    state.effects.push({ kind: 'flash', x: x, y: y, t: 0, dur: 0.25 });
+    state.shake = 12;
+    for (var i = 0; i < 26; i++) {
+        var a = Math.random() * 6.3, sp = 60 + Math.random() * 260;
+        state.particles.push({
+            x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 80,
+            t: 0, dur: 0.5 + Math.random() * 0.5, s: 2 + Math.random() * 3,
+            color: ['#ffd27a', '#ff9a4a', '#c9a36a', '#8a6a45'][i % 4]
+        });
+    }
+    blastWorld(state.world, x, y, R, power);
+    state.phase = 'settling';
+    state.settleTimer = 0;
+}
+
+function checkResult() {
+    var c = CAMPAIGNS[state.key];
+    state.pct = damagePct(state.world);
+    if (state.pct * 100 >= c.target) {
+        state.win = true;
+        state.phase = 'over';
+        showResult();
+        updateHud();
+        return;
+    }
+    if (state.used >= c.ammo) {
+        state.win = false;
+        state.phase = 'over';
+        showResult();
+        updateHud();
+    } else {
+        state.phase = 'aim';
+    }
+}
+
+// ===== 主循环 =====
+var lastT = performance.now(), acc = 0;
+var STEP = 1 / 60;
+function loop(now) {
+    var dt = Math.min(0.05, Math.max(0, (now - lastT) / 1000));
+    lastT = now;
+
+    // 物理步进（固定步长）
+    acc += dt;
+    var guard = 0;
+    while (acc >= STEP && guard < 5) {
+        Matter.Engine.update(state.world.engine, STEP * 1000);
+        acc -= STEP; guard++;
+    }
+
+    // 炮弹飞行
+    if (state.phase === 'flying' && state.shell) {
+        state.shell.t += dt;
+        if (state.shell.t >= state.shell.dur) {
+            var s = state.shell;
+            state.shell = null;
+            explode(s.x2, s.y2);
+        }
+    } else if (state.phase === 'settling') {
+        state.settleTimer += dt;
+        if (state.settleTimer > 1.4) checkResult();
+    }
+
+    // 破坏度实时刷新
+    if (state.phase !== 'over') {
+        var pct = damagePct(state.world);
+        if (Math.abs(pct - state.pct) > 0.005) { state.pct = pct; updateHud(); }
+    }
+
+    // 特效、粒子
+    for (var i = state.effects.length - 1; i >= 0; i--) {
+        state.effects[i].t += dt;
+        if (state.effects[i].t >= state.effects[i].dur) state.effects.splice(i, 1);
+    }
+    for (var j = state.particles.length - 1; j >= 0; j--) {
+        var p = state.particles[j];
+        p.t += dt;
+        if (p.t >= p.dur) { state.particles.splice(j, 1); continue; }
+        p.vy += 420 * dt;
+        p.x += p.vx * dt; p.y += p.vy * dt;
+    }
+    if (state.shake > 0.3) state.shake *= 0.86; else state.shake = 0;
+
+    render();
+    requestAnimationFrame(loop);
+}
+
+// ===== 交互 =====
+function toMap(e) {
+    var r = cv.getBoundingClientRect();
+    return {
+        x: (e.clientX - r.left) / r.width * MAP_W,
+        y: (e.clientY - r.top) / r.height * MAP_H
+    };
+}
+function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
+
+cv.addEventListener('pointermove', function (e) {
+    var p = toMap(e);
+    state.hover.x = clamp(p.x, 0, MAP_W);
+    state.hover.y = clamp(p.y, 0, MAP_H);
+    state.hover.in = true;
+});
+cv.addEventListener('pointerleave', function () { state.hover.in = false; });
+cv.addEventListener('pointerdown', function (e) {
+    if (e.button === 2) return;
+    var p = toMap(e);
+    if (state.phase === 'aim') fireAt(clamp(p.x, 0, MAP_W), clamp(p.y, 0, MAP_H));
+    else if (state.phase === 'flying' || state.phase === 'settling') toast('炮弹还在飞，等它落地。');
+});
+cv.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+
+$('btnReset').addEventListener('click', function () {
+    loadCampaign(state.key);
+    toast('已重置本关。');
+});
+
+// ===== 启动 =====
+loadCampaign('pingxing');
+toast('在右侧建筑上点一下开炮，把破坏度打到目标线以上。');
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

@@ -255,7 +255,7 @@ var UNIT_TYPES = {
     jp_tank:   { side: 'jp', name: '战车',     shape: 'tank',   cost: 5, hp: 260, atk: 18, rate: 1.10, range: 92,  speed: 27, r: 17, splash: 0,  desc: '装甲突击单位，血厚、速度快。' },
     jp_arty:   { side: 'jp', name: '炮兵阵地', shape: 'arty',   cost: 4, hp: 75,  atk: 34, rate: 2.60, range: 240, speed: 0,  r: 15, splash: 56, desc: '远程溅射火力。' },
     jp_truck:  { side: 'jp', name: '辎重车队', shape: 'truck',  cost: 2, hp: 110, atk: 2,  rate: 1.20, range: 60,  speed: 22, r: 15, splash: 0,  desc: '运输队，战斗力弱，被伏击时的靶子。' },
-    cn_tank:   { side: 'cn', name: '战车营',   shape: 'tank',   cost: 5, hp: 230, atk: 16, rate: 1.10, range: 92,  speed: 25, r: 17, splash: 0,  desc: '中国战车部队（维克斯/M3 斯图亚特），装甲突击。' },
+    cn_tank:   { side: 'cn', name: '战车营',   shape: 'tank',   cost: 5, hp: 215, atk: 15, rate: 1.10, range: 92,  speed: 24, r: 17, splash: 0,  desc: '中国战车部队（维克斯六吨/雷诺混编），装备杂、数量少，略逊于日军战车。' },
     cn_plane:  { side: 'cn', name: '驱逐机队', shape: 'plane',  cost: 4, hp: 85,  atk: 15, rate: 0.85, range: 110, speed: 46, r: 14, splash: 0,  air: 1, desc: '霍克III驱逐机，高速游猎、血薄。' },
     cn_ship:   { side: 'cn', name: '巡洋舰',   shape: 'ship',   cost: 6, hp: 330, atk: 30, rate: 2.80, range: 260, speed: 7,  r: 20, splash: 52, naval: 1, desc: '中山舰/平海号一类江防舰艇，只能部署在江河水面。' },
     jp_plane:  { side: 'jp', name: '轰炸机队', shape: 'plane',  cost: 5, hp: 100, atk: 26, rate: 2.50, range: 170, speed: 38, r: 16, splash: 46, air: 1, desc: '日军舰载/陆攻轰炸机，投弹溅射。' },
@@ -828,10 +828,23 @@ function drawUnit(g, u) {
     } else if (d.shape === 'tank' || d.shape === 'truck') {
         g.rotate(u.aim);
         if (d.shape === 'tank') {
-            g.fillStyle = c.dark; roundRect(g, -18, -12, 36, 24, 6); g.fill();
-            g.strokeStyle = c.light; g.lineWidth = 1.6; roundRect(g, -18, -12, 36, 24, 6); g.stroke();
-            g.fillStyle = c.main; g.beginPath(); g.arc(0, 0, 8, 0, 6.3); g.fill();
-            g.strokeStyle = c.light; g.lineWidth = 3; g.beginPath(); g.moveTo(4, 0); g.lineTo(24, 0); g.stroke();
+            if (u.side === 'jp') {
+                // 日军九五式轻战：圆炮塔 + 长炮管
+                g.fillStyle = c.dark; roundRect(g, -18, -12, 36, 24, 6); g.fill();
+                g.strokeStyle = c.light; g.lineWidth = 1.6; roundRect(g, -18, -12, 36, 24, 6); g.stroke();
+                g.fillStyle = c.main; g.beginPath(); g.arc(0, 0, 8, 0, 6.3); g.fill();
+                g.strokeStyle = c.light; g.lineWidth = 3; g.beginPath(); g.moveTo(4, 0); g.lineTo(24, 0); g.stroke();
+            } else {
+                // 中国维克斯六吨：方正车体 + 偏前方炮塔 + 短炮管 + 负重轮
+                g.fillStyle = c.dark; roundRect(g, -16, -11, 32, 22, 3); g.fill();
+                g.strokeStyle = c.light; g.lineWidth = 1.5; roundRect(g, -16, -11, 32, 22, 3); g.stroke();
+                g.fillStyle = 'rgba(18,16,14,.85)';
+                for (var wi = -10; wi <= 10; wi += 5) { g.beginPath(); g.arc(wi, 8, 2.3, 0, 6.3); g.fill(); }
+                g.fillStyle = c.main; roundRect(g, 0, -7, 12, 14, 3); g.fill();
+                g.strokeStyle = c.light; g.lineWidth = 1.2; roundRect(g, 0, -7, 12, 14, 3); g.stroke();
+                g.strokeStyle = c.light; g.lineWidth = 2.5;
+                g.beginPath(); g.moveTo(12, 0); g.lineTo(20, 0); g.stroke();
+            }
         } else {
             g.fillStyle = c.main; roundRect(g, -16, -9, 32, 18, 4); g.fill();
             g.fillStyle = c.light; roundRect(g, 8, -7, 10, 14, 2); g.fill();

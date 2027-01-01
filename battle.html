@@ -226,9 +226,9 @@
         <h3>侵华日军 <span id="jpBudget"></span></h3>
         <div class="pal-grid" id="palJp"></div>
         <p class="pal-hint">
-            ① 点选兵种 → 点战场放置（点一次放一个）<br>
+            ① 配额无限，点选兵种 → 点战场放置（点一次放一个）<br>
             ② 不选兵种时，按住已放单位可拖动<br>
-            ③ 右键点单位可拆除并返还配额<br>
+            ③ 右键点单位可拆除，兵种点数仅作规模参考<br>
             ④ 双方都部署完后点「开战」
         </p>
     </aside>
@@ -528,6 +528,12 @@ function stepSim(s, dt) {
     }
 }
 // ===================== SIM-CORE-END =====================
+
+// 部署配额：无限模式（教学演示用，不做点数封顶；spent 仍累计用于展示已部署规模）
+var QUOTA_INFINITE = true;
+function affordable(side, cost, c) {
+    return QUOTA_INFINITE || state.spent[side] + cost <= c.budget[side];
+}
 
 // ===================== 地形绘制 =====================
 var SIDE = {
@@ -892,8 +898,8 @@ function updateBudgetUi() {
     [['cn', 'cnBudget'], ['jp', 'jpBudget']].forEach(function (pair) {
         var el = $(pair[1]);
         var used = state.spent[pair[0]], max = c.budget[pair[0]];
-        el.textContent = '配额 ' + used + ' / ' + max;
-        el.className = used >= max ? 'quota-full' : 'quota-ok';
+        el.textContent = QUOTA_INFINITE ? ('配额 ∞ · 已部署 ' + used + ' 点') : ('配额 ' + used + ' / ' + max);
+        el.className = (!QUOTA_INFINITE && used >= max) ? 'quota-full' : 'quota-ok';
     });
 }
 
@@ -907,7 +913,7 @@ function renderPalette() {
             var btn = document.createElement('button');
             btn.type = 'button';
             btn.className = 'pal-btn' + (state.selected && state.selected.type === k ? ' sel' : '');
-            var afford = state.spent[side] + d.cost <= camp().budget[side];
+            var afford = affordable(side, d.cost, camp());
             btn.disabled = state.running || !afford;
             btn.title = d.desc;
             btn.innerHTML =
@@ -988,7 +994,7 @@ function tryPlace(x, y) {
     var sel = state.selected; if (!sel) return;
     if (!canEdit()) return;
     var d = UNIT_TYPES[sel.type], c = camp();
-    if (state.spent[sel.side] + d.cost > c.budget[sel.side]) { toast('配额不足，拆掉一些单位或换更便宜的兵种。'); return; }
+    if (!affordable(sel.side, d.cost, c)) { toast('配额不足，拆掉一些单位或换更便宜的兵种。'); return; }
     if (x < 16 || x > MAP_W - 16 || y < 16 || y > MAP_H - 16) { toast('请把单位放在战场范围内。'); return; }
     if (sim.units.some(function (u) { return u.alive && Math.hypot(u.x - x, u.y - y) < 22; })) { toast('这里已经有单位了，换个位置。'); return; }
     editReset();
@@ -997,7 +1003,7 @@ function tryPlace(x, y) {
     sim.units.push(u);
     state.spent[sel.side] += d.cost;
     sim.effects.push({ kind: 'place', x: x, y: y, t: 0, dur: 0.3 });
-    if (state.spent[sel.side] + d.cost > c.budget[sel.side]) state.selected = null;
+    if (!affordable(sel.side, d.cost, c)) state.selected = null;
     renderPalette();
 }
 
@@ -1151,7 +1157,7 @@ document.addEventListener('keydown', function (e) {
 function drawGhost(g) {
     var sel = state.selected, d = UNIT_TYPES[sel.type], c = camp();
     var x = state.hover.x, y = state.hover.y;
-    var ok = state.spent[sel.side] + d.cost <= c.budget[sel.side] &&
+    var ok = affordable(sel.side, d.cost, c) &&
         x > 16 && x < MAP_W - 16 && y > 16 && y < MAP_H - 16 &&
         !sim.units.some(function (u) { return u.alive && Math.hypot(u.x - x, u.y - y) < 22; });
     g.save();

@@ -481,7 +481,7 @@ renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
-const SKY = 0x2b2521;
+const SKY = 0x4a3b30;
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(SKY);
 scene.fog = new THREE.Fog(SKY, 36, 100);
@@ -490,9 +490,9 @@ const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerH
 camera.rotation.order = 'YXZ';
 
 // 光照
-const hemi = new THREE.HemisphereLight(0xbcc8d8, 0x3b2c20, 0.8);
+const hemi = new THREE.HemisphereLight(0xc4d0e0, 0x4a3828, 1.35);
 scene.add(hemi);
-const sun = new THREE.DirectionalLight(0xffdcb0, 2.0);
+const sun = new THREE.DirectionalLight(0xffdcb0, 2.7);
 sun.position.set(-16, 26, 16);
 sun.castShadow = true;
 sun.shadow.mapSize.set(1024, 1024);
@@ -506,7 +506,7 @@ scene.add(sun);
 (function buildEnv() {
     const ground = new THREE.Mesh(
         new THREE.PlaneGeometry(320, 320),
-        new THREE.MeshStandardMaterial({ color: 0x4b4136, roughness: 1 })
+        new THREE.MeshStandardMaterial({ color: 0x564a3d, roughness: 1 })
     );
     ground.rotation.x = -Math.PI / 2;
     ground.receiveShadow = true;
@@ -685,6 +685,13 @@ document.addEventListener('mousemove', function (e) {
 });
 document.addEventListener('mousedown', function (e) {
     if (locked && e.button === 0) fire();
+});
+// 若首次指针锁定被浏览器拒绝，点击画面可再次尝试
+canvas.addEventListener('click', function () {
+    if (locked || document.body.classList.contains('touch')) return;
+    if (!state || state.ended) return;
+    if (overlay.classList.contains('show') || resultEl.classList.contains('show')) return;
+    canvas.requestPointerLock();
 });
 document.addEventListener('keydown', function (e) { keys[e.code] = true; });
 document.addEventListener('keyup', function (e) { keys[e.code] = false; });

@@ -260,7 +260,8 @@ var UNIT_TYPES = {
     cn_ship:   { side: 'cn', name: '巡洋舰',   shape: 'ship',   cost: 6, hp: 330, atk: 30, rate: 2.80, range: 260, speed: 7,  r: 20, splash: 52, naval: 1, desc: '中山舰/平海号一类江防舰艇，只能部署在江河水面。' },
     jp_plane:  { side: 'jp', name: '轰炸机队', shape: 'plane',  cost: 5, hp: 100, atk: 26, rate: 2.50, range: 170, speed: 38, r: 16, splash: 46, air: 1, desc: '日军舰载/陆攻轰炸机，投弹溅射。' },
     jp_ship:   { side: 'jp', name: '炮舰',     shape: 'ship',   cost: 6, hp: 350, atk: 33, rate: 2.90, range: 280, speed: 7,  r: 20, splash: 58, naval: 1, desc: '出云号装甲巡洋舰一类，只能部署在江河水面。' },
-    jp_tank97: { side: 'jp', name: '97式中战车', shape: 'tank',  cost: 7, hp: 340, atk: 22, rate: 1.05, range: 100, speed: 23, r: 18, splash: 0,  desc: '奇哈中战车：47mm炮、厚装甲，日军装甲主力（1938年起投入战场）。' }
+    jp_tank97: { side: 'jp', name: '97式中战车', shape: 'tank',  cost: 7, hp: 340, atk: 22, rate: 1.05, range: 100, speed: 23, r: 18, splash: 0,  desc: '奇哈中战车：47mm炮、厚装甲，日军装甲主力（1938年起投入战场）。' },
+    jp_yamato: { side: 'jp', name: '大和号战列舰', shape: 'ship', cost: 12, hp: 950, atk: 60, rate: 3.20, range: 340, speed: 5,  r: 24, splash: 72, naval: 1, desc: '46cm主炮战列舰（1941年服役），抗战正面战场诸役未及参战，此处为架空推演单位，只能部署在江河水面。' }
 };
 
 // 江河水域（军舰部署判定）：pts=折线中心线+w 半宽；poly=多边形
@@ -809,6 +810,28 @@ function drawUnit(g, u) {
         g.beginPath(); g.moveTo(15, -6); g.lineTo(15, 6); g.stroke();
     } else if (d.shape === 'ship') {
         g.rotate(u.aim);
+        if (u.type === 'jp_yamato') {
+            // 大和号战列舰：大舰体 + 塔式舰桥 + 三联装主炮×3
+            g.fillStyle = c.dark; roundRect(g, -32, -10, 64, 20, 9); g.fill();
+            g.strokeStyle = c.light; g.lineWidth = 1.5; roundRect(g, -32, -10, 64, 20, 9); g.stroke();
+            g.strokeStyle = 'rgba(220,210,190,.25)'; g.lineWidth = 1;
+            g.beginPath(); g.moveTo(-28, 0); g.lineTo(28, 0); g.stroke();
+            // 塔式舰桥
+            g.fillStyle = c.main; roundRect(g, -4, -6, 10, 12, 2); g.fill();
+            g.fillStyle = c.light; g.fillRect(-1, -8, 4, 4);
+            // 三座炮塔：前 2 后 1，各三联炮管
+            g.fillStyle = c.light;
+            [[20, 0], [8, 0], [-22, 0]].forEach(function (tp) {
+                g.beginPath(); g.arc(tp[0], tp[1], 4, 0, 6.3); g.fill();
+                g.strokeStyle = c.light; g.lineWidth = 1.8;
+                for (var gy = -3; gy <= 3; gy += 3) {
+                    g.beginPath(); g.moveTo(tp[0] + 3, tp[1] + gy); g.lineTo(tp[0] + 14, tp[1] + gy); g.stroke();
+                }
+            });
+            // 副炮与舰艏浪
+            g.strokeStyle = 'rgba(190,220,235,.55)'; g.lineWidth = 1.6;
+            g.beginPath(); g.moveTo(32, -6); g.lineTo(39, -9); g.moveTo(32, 6); g.lineTo(39, 9); g.stroke();
+        } else {
         // 舰体
         g.fillStyle = c.dark; roundRect(g, -26, -8, 52, 16, 7); g.fill();
         g.strokeStyle = c.light; g.lineWidth = 1.4; roundRect(g, -26, -8, 52, 16, 7); g.stroke();
@@ -826,6 +849,7 @@ function drawUnit(g, u) {
         // 舰艏浪
         g.strokeStyle = 'rgba(190,220,235,.5)'; g.lineWidth = 1.5;
         g.beginPath(); g.moveTo(26, -5); g.lineTo(32, -8); g.moveTo(26, 5); g.lineTo(32, 8); g.stroke();
+        }
     } else if (d.shape === 'tank' || d.shape === 'truck') {
         g.rotate(u.aim);
         if (d.shape === 'tank') {

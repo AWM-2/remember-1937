@@ -254,8 +254,51 @@ var UNIT_TYPES = {
     jp_mg:     { side: 'jp', name: '重机枪',   shape: 'mg',     cost: 2, hp: 80,  atk: 6,  rate: 0.30, range: 105, speed: 0,  r: 14, splash: 0,  desc: '固定机枪火力点。' },
     jp_tank:   { side: 'jp', name: '战车',     shape: 'tank',   cost: 5, hp: 260, atk: 18, rate: 1.10, range: 92,  speed: 27, r: 17, splash: 0,  desc: '装甲突击单位，血厚、速度快。' },
     jp_arty:   { side: 'jp', name: '炮兵阵地', shape: 'arty',   cost: 4, hp: 75,  atk: 34, rate: 2.60, range: 240, speed: 0,  r: 15, splash: 56, desc: '远程溅射火力。' },
-    jp_truck:  { side: 'jp', name: '辎重车队', shape: 'truck',  cost: 2, hp: 110, atk: 2,  rate: 1.20, range: 60,  speed: 22, r: 15, splash: 0,  desc: '运输队，战斗力弱，被伏击时的靶子。' }
+    jp_truck:  { side: 'jp', name: '辎重车队', shape: 'truck',  cost: 2, hp: 110, atk: 2,  rate: 1.20, range: 60,  speed: 22, r: 15, splash: 0,  desc: '运输队，战斗力弱，被伏击时的靶子。' },
+    cn_tank:   { side: 'cn', name: '战车营',   shape: 'tank',   cost: 5, hp: 230, atk: 16, rate: 1.10, range: 92,  speed: 25, r: 17, splash: 0,  desc: '中国战车部队（维克斯/M3 斯图亚特），装甲突击。' },
+    cn_plane:  { side: 'cn', name: '驱逐机队', shape: 'plane',  cost: 4, hp: 85,  atk: 15, rate: 0.85, range: 110, speed: 46, r: 14, splash: 0,  air: 1, desc: '霍克III驱逐机，高速游猎、血薄。' },
+    cn_ship:   { side: 'cn', name: '巡洋舰',   shape: 'ship',   cost: 6, hp: 330, atk: 30, rate: 2.80, range: 260, speed: 7,  r: 20, splash: 52, naval: 1, desc: '中山舰/平海号一类江防舰艇，只能部署在江河水面。' },
+    jp_plane:  { side: 'jp', name: '轰炸机队', shape: 'plane',  cost: 5, hp: 100, atk: 26, rate: 2.50, range: 170, speed: 38, r: 16, splash: 46, air: 1, desc: '日军舰载/陆攻轰炸机，投弹溅射。' },
+    jp_ship:   { side: 'jp', name: '炮舰',     shape: 'ship',   cost: 6, hp: 350, atk: 33, rate: 2.90, range: 280, speed: 7,  r: 20, splash: 58, naval: 1, desc: '出云号装甲巡洋舰一类，只能部署在江河水面。' }
 };
+
+// 江河水域（军舰部署判定）：pts=折线中心线+w 半宽；poly=多边形
+var WATER = {
+    pingxing: [], baituan: [],
+    taierzhuang: [ { pts: [[600, -20], [590, 110], [606, 240], [592, 370], [602, 500], [594, 560]], w: 40 } ],
+    songhu: [
+        { pts: [[850, 120], [810, 190], [730, 300], [720, 380], [660, 470], [670, 560]], w: 34 },
+        { poly: [[600, 0], [700, 66], [810, 78], [900, 88], [960, 128], [960, 0]] }
+    ],
+    nanjing: [ { pts: [[-20, 175], [200, 135], [430, 112], [690, 72], [980, 58]], w: 84 } ],
+    wuhan:   [ { pts: [[-20, 545], [220, 475], [430, 392], [650, 268], [980, 118]], w: 74 } ]
+};
+
+function distSeg(px, py, ax, ay, bx, by) {
+    var dx = bx - ax, dy = by - ay;
+    var L2 = dx * dx + dy * dy;
+    var t = L2 ? clamp(((px - ax) * dx + (py - ay) * dy) / L2, 0, 1) : 0;
+    return Math.hypot(px - (ax + dx * t), py - (ay + dy * t));
+}
+function onWater(key, x, y) {
+    var zs = WATER[key] || [];
+    for (var i = 0; i < zs.length; i++) {
+        var z = zs[i];
+        if (z.poly) {
+            var pts = z.poly, inside = false;
+            for (var j = 0, k = pts.length - 1; j < pts.length; k = j++) {
+                if ((pts[j][1] > y) !== (pts[k][1] > y) &&
+                    x < (pts[k][0] - pts[j][0]) * (y - pts[j][1]) / (pts[k][1] - pts[j][1]) + pts[j][0]) inside = !inside;
+            }
+            if (inside) return true;
+        } else {
+            var half = (z.w || 30) / 2 + 10;
+            for (var m = 1; m < z.pts.length; m++)
+                if (distSeg(x, y, z.pts[m - 1][0], z.pts[m - 1][1], z.pts[m][0], z.pts[m][1]) <= half) return true;
+        }
+    }
+    return false;
+}
 
 // preset 项：[兵种, x, y]；mods: 各阵营 atk / hp / speed 倍率
 var CAMPAIGNS = {
@@ -296,7 +339,8 @@ var CAMPAIGNS = {
             ['jp_inf', 700, 230], ['jp_inf', 700, 300], ['jp_inf', 705, 390], ['jp_inf', 760, 345],
             ['jp_tank', 790, 265],
             ['jp_arty', 850, 330],
-            ['jp_mg', 672, 340]
+            ['jp_mg', 672, 340],
+            ['cn_plane', 150, 195], ['jp_plane', 780, 200]
         ]
     },
     songhu: {
@@ -317,7 +361,9 @@ var CAMPAIGNS = {
             ['jp_inf', 640, 230], ['jp_inf', 648, 300], ['jp_inf', 645, 375], ['jp_inf', 720, 370],
             ['jp_tank', 745, 290], ['jp_tank', 790, 240],
             ['jp_arty', 850, 310],
-            ['jp_mg', 615, 420]
+            ['jp_mg', 615, 420],
+            ['cn_tank', 430, 430], ['cn_plane', 230, 150],
+            ['jp_ship', 795, 172], ['jp_plane', 710, 50]
         ]
     },
     nanjing: {
@@ -332,13 +378,15 @@ var CAMPAIGNS = {
         budget: { cn: 28, jp: 30 },
         preset: [
             ['cn_trench', 300, 200], ['cn_trench', 300, 330], ['cn_trench', 470, 420], ['cn_trench', 395, 185],
-            ['cn_inf', 335, 255], ['cn_inf', 340, 360], ['cn_inf', 420, 305], ['cn_inf', 490, 255], ['cn_inf', 465, 395],
+            ['cn_inf', 335, 255], ['cn_inf', 340, 360], ['cn_inf', 420, 305], ['cn_inf', 490, 255], ['cn_inf', 450, 380],
             ['cn_mg', 395, 215], ['cn_mg', 390, 405],
-            ['cn_arty', 430, 300],
+            ['cn_arty', 455, 310],
             ['jp_inf', 650, 260], ['jp_inf', 670, 340], ['jp_inf', 700, 420], ['jp_inf', 630, 470],
             ['jp_tank', 740, 300], ['jp_tank', 770, 400],
             ['jp_arty', 845, 350],
-            ['jp_mg', 660, 520]
+            ['jp_mg', 660, 520],
+            ['cn_tank', 520, 430], ['cn_plane', 205, 265],
+            ['jp_ship', 700, 65], ['jp_plane', 820, 50]
         ]
     },
     wuhan: {
@@ -359,7 +407,9 @@ var CAMPAIGNS = {
             ['jp_inf', 620, 420], ['jp_inf', 680, 370], ['jp_inf', 760, 330], ['jp_inf', 830, 255], ['jp_inf', 690, 445],
             ['jp_tank', 740, 420], ['jp_tank', 800, 465],
             ['jp_arty', 875, 470],
-            ['jp_mg', 645, 500]
+            ['jp_mg', 645, 500],
+            ['cn_ship', 250, 485], ['cn_tank', 350, 230], ['cn_plane', 150, 310],
+            ['jp_ship', 700, 250], ['jp_plane', 850, 150]
         ]
     },
     baituan: {
@@ -481,8 +531,10 @@ function stepSim(s, dt) {
         if (d.speed > 0 && dist > d.range * 0.86) {
             var sp = d.speed * (s.mods[u.side].speed || 1) * dt;
             var step = Math.min(sp, Math.max(0, dist - d.range * 0.86));
-            u.x = clamp(u.x + dx / dist * step, 18, MAP_W - 18);
-            u.y = clamp(u.y + dy / dist * step, 18, MAP_H - 18);
+            var nx = clamp(u.x + dx / dist * step, 18, MAP_W - 18);
+            var ny = clamp(u.y + dy / dist * step, 18, MAP_H - 18);
+            if (d.naval && !onWater(s.key, nx, ny)) { nx = u.x; ny = u.y; }  // 军舰只在江河里走
+            u.x = nx; u.y = ny;
         }
         u.cd -= dt;
         var inRange = Math.hypot(t.x - u.x, t.y - u.y) <= d.range * 1.03;
@@ -724,9 +776,13 @@ function roundRect(g, x, y, w, h, r) {
 
 function drawUnit(g, u) {
     var d = UNIT_TYPES[u.type], c = SIDE[u.side], r = d.r;
-    // 影子
+    // 影子（飞机飞得高，影子更小更偏）
     g.fillStyle = 'rgba(0,0,0,.4)';
-    g.beginPath(); g.ellipse(u.x, u.y + r * 0.78, r * 0.95, r * 0.45, 0, 0, 6.3); g.fill();
+    if (d.air) {
+        g.beginPath(); g.ellipse(u.x + 7, u.y + r * 1.8, r * 0.55, r * 0.28, 0, 0, 6.3); g.fill();
+    } else {
+        g.beginPath(); g.ellipse(u.x, u.y + r * 0.78, r * 0.95, r * 0.45, 0, 0, 6.3); g.fill();
+    }
 
     g.save();
     g.translate(u.x, u.y);
@@ -735,6 +791,40 @@ function drawUnit(g, u) {
         roundRect(g, -22, -11, 44, 22, 6); g.fill(); g.stroke();
         g.strokeStyle = 'rgba(200,180,120,.45)';
         for (var i = -14; i <= 14; i += 7) { g.beginPath(); g.moveTo(i, -9); g.lineTo(i, 9); g.stroke(); }
+    } else if (d.shape === 'plane') {
+        g.rotate(u.aim);
+        // 机身
+        g.fillStyle = c.main;
+        roundRect(g, -14, -3.5, 27, 7, 3); g.fill();
+        g.strokeStyle = c.light; g.lineWidth = 1.2; roundRect(g, -14, -3.5, 27, 7, 3); g.stroke();
+        // 主翼与尾翼
+        g.fillStyle = c.dark;
+        roundRect(g, -1, -14, 10, 28, 3); g.fill();
+        roundRect(g, -14, -7, 6, 14, 2); g.fill();
+        // 座舱
+        g.fillStyle = c.light; g.beginPath(); g.arc(4, 0, 2.6, 0, 6.3); g.fill();
+        // 螺旋桨
+        g.strokeStyle = 'rgba(230,230,220,.8)'; g.lineWidth = 2;
+        g.beginPath(); g.moveTo(15, -6); g.lineTo(15, 6); g.stroke();
+    } else if (d.shape === 'ship') {
+        g.rotate(u.aim);
+        // 舰体
+        g.fillStyle = c.dark; roundRect(g, -26, -8, 52, 16, 7); g.fill();
+        g.strokeStyle = c.light; g.lineWidth = 1.4; roundRect(g, -26, -8, 52, 16, 7); g.stroke();
+        // 甲板中线
+        g.strokeStyle = 'rgba(220,210,190,.25)'; g.lineWidth = 1;
+        g.beginPath(); g.moveTo(-22, 0); g.lineTo(22, 0); g.stroke();
+        // 舰岛
+        g.fillStyle = c.main; roundRect(g, -8, -6, 12, 12, 2); g.fill();
+        // 前后炮塔 + 主炮
+        g.fillStyle = c.light;
+        g.beginPath(); g.arc(14, 0, 4, 0, 6.3); g.fill();
+        g.beginPath(); g.arc(-18, 0, 3.5, 0, 6.3); g.fill();
+        g.strokeStyle = c.light; g.lineWidth = 2;
+        g.beginPath(); g.moveTo(17, 0); g.lineTo(27, 0); g.stroke();
+        // 舰艏浪
+        g.strokeStyle = 'rgba(190,220,235,.5)'; g.lineWidth = 1.5;
+        g.beginPath(); g.moveTo(26, -5); g.lineTo(32, -8); g.moveTo(26, 5); g.lineTo(32, 8); g.stroke();
     } else if (d.shape === 'tank' || d.shape === 'truck') {
         g.rotate(u.aim);
         if (d.shape === 'tank') {
@@ -996,7 +1086,8 @@ function tryPlace(x, y) {
     var d = UNIT_TYPES[sel.type], c = camp();
     if (!affordable(sel.side, d.cost, c)) { toast('配额不足，拆掉一些单位或换更便宜的兵种。'); return; }
     if (x < 16 || x > MAP_W - 16 || y < 16 || y > MAP_H - 16) { toast('请把单位放在战场范围内。'); return; }
-    if (sim.units.some(function (u) { return u.alive && Math.hypot(u.x - x, u.y - y) < 22; })) { toast('这里已经有单位了，换个位置。'); return; }
+    if (d.naval && !onWater(state.campaign, x, y)) { toast('军舰只能部署在江河水面（蓝灰色水域）。'); return; }
+    if (sim.units.some(function (u) { return u.alive && Math.hypot(u.x - x, u.y - y) < Math.max(24, (UNIT_TYPES[u.type].r + d.r) * 0.85); })) { toast('这里已经有单位了，换个位置。'); return; }
     editReset();
     var u = createUnit(sel.side, sel.type, x, y, sim.mods);
     u.cd = 0;
@@ -1159,7 +1250,8 @@ function drawGhost(g) {
     var x = state.hover.x, y = state.hover.y;
     var ok = affordable(sel.side, d.cost, c) &&
         x > 16 && x < MAP_W - 16 && y > 16 && y < MAP_H - 16 &&
-        !sim.units.some(function (u) { return u.alive && Math.hypot(u.x - x, u.y - y) < 22; });
+        (!d.naval || onWater(state.campaign, x, y)) &&
+        !sim.units.some(function (u) { return u.alive && Math.hypot(u.x - x, u.y - y) < Math.max(24, (UNIT_TYPES[u.type].r + d.r) * 0.85); });
     g.save();
     g.globalAlpha = 0.6;
     g.strokeStyle = ok ? '#ffe08a' : '#ff6b6b'; g.lineWidth = 1.6; g.setLineDash([5, 5]);

@@ -62,7 +62,12 @@
     .bt-side h3 .quota-ok { color: #9fd49f; }
     .bt-side h3 .quota-full { color: #ff9c8a; }
 
-    /* 战役列表 */
+    /* 全国地图选战役 */
+    .china-map-wrap { position: relative; }
+    #chinaMap { width: 100%; display: block; }
+    .china-map-note { font-size: .72em; color: #8a8078; text-align: center; margin-top: 5px; letter-spacing: .04em; }
+
+    /* 战役列表（地图加载失败的降级） */
     .camp-btn {
         display: flex; justify-content: space-between; align-items: center; gap: 8px;
         width: 100%; text-align: left;
@@ -196,7 +201,11 @@
     <!-- 左栏：战役选择 + 简报 -->
     <aside class="bt-side bt-left">
         <h3>选择战役</h3>
-        <div class="camp-list" id="campList"></div>
+        <div class="china-map-wrap">
+            <canvas id="chinaMap" height="0"></canvas>
+            <div class="china-map-note" id="chinaNote">正在加载全国地图…</div>
+        </div>
+        <div class="camp-list" id="campList" style="display:none;"></div>
         <div class="brief" id="brief"></div>
     </aside>
 
@@ -1216,6 +1225,7 @@ function loadCampaign(key) {
     clearResult();
     $('btnSpeed').textContent = '1×';
     renderCampaigns();
+    if (chinaMap && chinaMap.ready) renderChinaMap();
     renderBrief();
     renderPalette();
     updateFightBtn();
@@ -1375,6 +1385,157 @@ function loop(now) {
 
 // ==== 启动 ====
 loadCampaign('pingxing');
+
+// ===================== 全国地图选战役 =====================
+// 边界数据：高德系标准国界 GeoJSON（含台湾、南海诸岛与九段线），示意化渲染
+var CHINA_POS = {
+    pingxing:    { lon: 113.90, lat: 39.45, label: '平型关', ax: 8,  ay: -8 },
+    baituan:     { lon: 113.95, lat: 37.75, label: '百团大战', ax: 10, ay: 12 },
+    taierzhuang: { lon: 117.70, lat: 34.55, label: '台儿庄', ax: 10, ay: -6 },
+    nanjing:     { lon: 118.85, lat: 32.05, label: '南京', ax: 4,  ay: 13 },
+    songhu:      { lon: 121.60, lat: 31.15, label: '淞沪', ax: 8,  ay: -7 },
+    wuhan:       { lon: 114.35, lat: 30.60, label: '武汉', ax: -4, ay: 13 }
+};
+var chinaMap = { ready: false, failed: false, geo: null, cv: null, g: null, w: 0, h: 0, hover: null };
+
+function _mercY(lat) { var r = lat * Math.PI / 180; return Math.log(Math.tan(Math.PI / 4 + r / 2)); }
+function _chinaXY(lon, lat) {
+    var LON0 = 73, LON1 = 135.5, LAT0 = 3.2, LAT1 = 53.8;
+    return {
+        x: (lon - LON0) / (LON1 - LON0) * chinaMap.w,
+        y: (_mercY(LAT1) - _mercY(lat)) / (_mercY(LAT1) - _mercY(LAT0)) * chinaMap.h
+    };
+}
+
+function initChinaMap() {
+    fetch('data/china.json').then(function (r) {
+        if (!r.ok) throw new Error(r.status);
+        return r.json();
+    }).then(function (geo) {
+        chinaMap.geo = geo;
+        chinaMap.cv = $('chinaMap');
+        var cw = chinaMap.cv.clientWidth || 226;
+        var W = cw, H = Math.round(W * 0.9716);
+        chinaMap.w = W; chinaMap.h = H;
+        chinaMap.cv.width = W * DPR; chinaMap.cv.height = H * DPR;
+        chinaMap.cv.style.height = H + 'px';
+        chinaMap.g = chinaMap.cv.getContext('2d');
+        chinaMap.g.setTransform(DPR, 0, 0, DPR, 0, 0);
+        chinaMap.ready = true;
+        $('chinaNote').textContent = '点击战役标记选择 · 示意图（标准边界数据）';
+        renderChinaMap();
+    }).catch(function (e) {
+        chinaMap.failed = true;
+        $('chinaNote').textContent = '';
+        $('campList').style.display = '';
+        renderCampaigns();
+    });
+}
+
+function renderChinaMap() {
+    if (!chinaMap.ready) return;
+    var g = chinaMap.g, geo = chinaMap.geo, w = chinaMap.w, h = chinaMap.h;
+    g.clearRect(0, 0, w, h);
+    // 海底色
+    g.fillStyle = 'rgba(28,38,48,.55)';
+    g.fillRect(0, 0, w, h);
+
+    function drawRings(rings, fill, stroke, lw) {
+        for (var i = 0; i < rings.length; i++) {
+            var pts = rings[i];
+            g.beginPath();
+            for (var j = 0; j < pts.length; j++) {
+                var q = _chinaXY(pts[j][0], pts[j][1]);
+                if (j === 0) g.moveTo(q.x, q.y); else g.lineTo(q.x, q.y);
+            }
+            g.closePath();
+            if (fill) { g.fillStyle = fill; g.fill(); }
+            if (stroke) { g.strokeStyle = stroke; g.lineWidth = lw; g.stroke(); }
+        }
+    }
+
+    // 省级行政区（含台湾、港澳、海南及南海诸岛）
+    for (var i = 0; i < geo.features.length; i++) {
+        var f = geo.features[i];
+        var ad = f.properties && f.properties.adcode;
+        if (ad === '100000_JD') continue;
+        var co = f.geometry && f.geometry.coordinates;
+        if (!co) continue;
+        if (f.geometry.type === 'MultiPolygon') {
+            for (var m = 0; m < co.length; m++) drawRings(co[m], 'rgba(64,50,38,.72)', 'rgba(196,156,110,.4)', 0.6);
+        } else {
+            drawRings([co], 'rgba(64,50,38,.72)', 'rgba(196,156,110,.4)', 0.6);
+        }
+    }
+    // 九段线
+    for (var n = 0; n < geo.features.length; n++) {
+        var fj = geo.features[n];
+        if (fj.properties && fj.properties.adcode === '100000_JD' && fj.geometry) {
+            var coj = fj.geometry.coordinates;
+            if (fj.geometry.type === 'MultiPolygon') {
+                for (var mj = 0; mj < coj.length; mj++) drawRings(coj[mj], null, 'rgba(150,190,215,.55)', 0.9);
+            } else {
+                drawRings([coj], null, 'rgba(150,190,215,.55)', 0.9);
+            }
+        }
+    }
+
+    // 战役标记
+    Object.keys(CHINA_POS).forEach(function (k) {
+        var c = CHINA_POS[k];
+        var p = _chinaXY(c.lon, c.lat);
+        var on = state.campaign === k;
+        var hov = chinaMap.hover === k;
+        var col = on ? '#ffcf6a' : '#e05a4a';
+        g.beginPath(); g.arc(p.x, p.y, hov ? 5.5 : 4.2, 0, 6.3);
+        g.fillStyle = col; g.fill();
+        if (on) {
+            g.beginPath(); g.arc(p.x, p.y, 8.5, 0, 6.3);
+            g.strokeStyle = 'rgba(255,207,106,.55)'; g.lineWidth = 1.6; g.stroke();
+        }
+        g.font = (on ? 'bold ' : '') + '10px "Microsoft YaHei", sans-serif';
+        g.textAlign = 'left'; g.textBaseline = 'middle';
+        g.fillStyle = 'rgba(10,8,6,.8)';
+        g.fillText(c.label, p.x + c.ax + 1, p.y + c.ay + 1);
+        g.fillStyle = on ? '#ffdc95' : 'rgba(232,222,200,.85)';
+        g.fillText(c.label, p.x + c.ax, p.y + c.ay);
+    });
+}
+
+// 地图交互：点击选战役 + 悬浮高亮
+(function bindChinaMap() {
+    var cvm = $('chinaMap');
+    function hitTest(e) {
+        if (!chinaMap.ready) return null;
+        var r = cvm.getBoundingClientRect();
+        var x = (e.clientX - r.left) / r.width * chinaMap.w;
+        var y = (e.clientY - r.top) / r.height * chinaMap.h;
+        var best = null, bd = 15;
+        Object.keys(CHINA_POS).forEach(function (k) {
+            var p = _chinaXY(CHINA_POS[k].lon, CHINA_POS[k].lat);
+            var d = Math.hypot(p.x - x, p.y - y);
+            if (d < bd) { bd = d; best = k; }
+        });
+        return best;
+    }
+    cvm.addEventListener('click', function (e) {
+        var k = hitTest(e);
+        if (!k || state.campaign === k && sim && sim.time === 0) return;
+        loadCampaign(k);
+    });
+    cvm.addEventListener('mousemove', function (e) {
+        var k = hitTest(e);
+        if (k !== chinaMap.hover) {
+            chinaMap.hover = k;
+            cvm.style.cursor = k ? 'pointer' : 'default';
+            renderChinaMap();
+        }
+    });
+    cvm.addEventListener('mouseleave', function () {
+        if (chinaMap.hover) { chinaMap.hover = null; renderChinaMap(); }
+    });
+})();
+initChinaMap();
 toast('先在两侧点选兵种摆上战场，配好两军后点「开战」。');
 requestAnimationFrame(loop);
 </script>

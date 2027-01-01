@@ -1,0 +1,1232 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>战场搭建 · 抗战战役推演 - 铭记历史，勿忘国殇</title>
+<meta name="description" content="战场搭建互动小游戏：选择淞沪会战、南京保卫战、平型关大捷、台儿庄大捷、武汉会战、百团大战，自由部署兵力，一键开战推演。">
+<meta name="theme-color" content="#8b0000">
+<style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; }
+    body {
+        background-color: #161313;
+        background-image: radial-gradient(ellipse at 50% 0%, #2b1c1c 0%, #161313 55%);
+        color: #e6e6e6;
+        font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+        line-height: 1.6;
+        min-height: 100vh;
+    }
+    a { color: #ffb3b3; }
+    button { font-family: inherit; }
+
+    /* ==== 顶栏 ==== */
+    .bt-top {
+        position: sticky; top: 0; z-index: 30;
+        display: flex; align-items: center; gap: 14px;
+        padding: 11px 18px;
+        background: rgba(15, 12, 12, .92);
+        border-bottom: 1px solid #3a1c1c;
+        backdrop-filter: blur(4px);
+    }
+    .bt-back {
+        color: #ffb3b3; text-decoration: none; font-size: .9em;
+        background: rgba(139, 0, 0, .35); border: 1px solid #7a1b1b;
+        padding: 5px 12px; border-radius: 6px; white-space: nowrap;
+    }
+    .bt-back:hover { background: rgba(183, 28, 28, .55); }
+    .bt-title { color: #f3d9a4; font-size: 1.1em; letter-spacing: .08em; font-weight: 700; white-space: nowrap; }
+    .bt-sub { margin-left: auto; color: #9a8f85; font-size: .8em; white-space: nowrap; }
+
+    /* ==== 主布局 ==== */
+    .bt-wrap {
+        display: grid;
+        grid-template-columns: 252px minmax(0, 1fr) 262px;
+        gap: 14px;
+        padding: 14px 16px 30px;
+        max-width: 1560px;
+        margin: 0 auto;
+        align-items: start;
+    }
+    .bt-side {
+        background: #221c1c;
+        border: 1px solid #452424;
+        border-radius: 10px;
+        padding: 12px;
+    }
+    .bt-side h3 {
+        margin: 0 0 8px; font-size: .9em; color: #f0d9a8;
+        letter-spacing: .06em; display: flex; justify-content: space-between; align-items: baseline;
+    }
+    .bt-side h3 span { font-size: .82em; font-weight: 400; }
+    .bt-side h3 .quota-ok { color: #9fd49f; }
+    .bt-side h3 .quota-full { color: #ff9c8a; }
+
+    /* 战役列表 */
+    .camp-btn {
+        display: flex; justify-content: space-between; align-items: center; gap: 8px;
+        width: 100%; text-align: left;
+        background: #241d1d; border: 1px solid #402525; color: #d8d0c8;
+        border-radius: 8px; padding: 7px 10px; margin-bottom: 6px;
+        cursor: pointer; font-size: .92em; transition: background .15s, border-color .15s;
+    }
+    .camp-btn small { color: #948a80; font-size: .78em; white-space: nowrap; }
+    .camp-btn:hover { background: #2e2222; }
+    .camp-btn.on { background: #3d1a1a; border-color: #b33333; color: #ffe0e0; }
+    .camp-btn.on small { color: #e6a9a9; }
+
+    /* 战役简报 */
+    .brief { margin-top: 10px; border-top: 1px dashed #3f2a2a; padding-top: 10px; }
+    .brief-name { color: #ffd7a8; font-weight: 700; font-size: 1.05em; }
+    .brief-date { color: #c99d5f; font-size: .82em; margin-bottom: 6px; }
+    .brief p { margin: .45em 0; font-size: .84em; color: #c9c0b6; line-height: 1.65; }
+    .brief-tbl { width: 100%; border-collapse: collapse; margin: .5em 0; font-size: .78em; }
+    .brief-tbl th {
+        text-align: left; color: #d0a56a; font-weight: 600; white-space: nowrap;
+        padding: 3px 8px 3px 0; vertical-align: top; width: 62px;
+    }
+    .brief-tbl td { color: #b8afa4; padding: 3px 0; }
+    .brief-hist { color: #d8c7b0 !important; }
+    .brief-hist b { color: #ff9c8a; }
+    .brief-link {
+        display: inline-block; margin-top: 6px; font-size: .82em; color: #ffb3b3;
+        border-bottom: 1px dashed #a55; text-decoration: none;
+    }
+
+    /* ==== 战场区 ==== */
+    .bt-stage { min-width: 0; }
+    .bt-stage-head {
+        display: flex; align-items: center; justify-content: space-between; gap: 10px;
+        flex-wrap: wrap; margin-bottom: 10px;
+    }
+    .bt-hud { color: #e8d6b8; font-size: .95em; letter-spacing: .03em; }
+    .bt-hud b { color: #ffcf8a; }
+    .bt-controls { display: flex; gap: 8px; flex-wrap: wrap; }
+    .bt-btn {
+        background: #2a2222; color: #e2d6c8; border: 1px solid #5a3030;
+        border-radius: 7px; padding: 7px 14px; font-size: .9em; cursor: pointer;
+        transition: background .15s, border-color .15s;
+    }
+    .bt-btn:hover { background: #382929; }
+    .bt-btn.primary { background: #9b1111; border-color: #c62828; color: #fff; font-weight: 700; }
+    .bt-btn.primary:hover { background: #b71c1c; }
+    .bt-btn:disabled { opacity: .45; cursor: not-allowed; }
+    .bt-btn.on { border-color: #e0b766; color: #ffe08a; }
+
+    .bt-canvas-wrap {
+        position: relative; border: 1px solid #5a2a2a; border-radius: 10px;
+        overflow: hidden; background: #0f0d0c;
+        box-shadow: 0 6px 24px rgba(0, 0, 0, .45);
+    }
+    #cv { display: block; width: 100%; height: auto; touch-action: none; cursor: crosshair; }
+    #toast {
+        position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%) translateY(8px);
+        background: rgba(20, 14, 12, .9); border: 1px solid #a26b3d; color: #ffd9a8;
+        padding: 6px 16px; border-radius: 20px; font-size: .85em; white-space: nowrap;
+        opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; max-width: 92%;
+        overflow: hidden; text-overflow: ellipsis;
+    }
+    #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    /* 结果卡 */
+    #result {
+        display: none; margin-top: 12px; padding: 14px 18px;
+        background: #201a18; border: 1px solid #7a2a2a; border-left: 4px solid #c9a86a; border-radius: 8px;
+    }
+    #result.show { display: block; }
+    #result.win { border-left-color: #e05545; }
+    #result.lose { border-left-color: #7d9cbd; }
+    #result.draw { border-left-color: #c9a86a; }
+    .res-head { font-size: 1.15em; font-weight: 700; color: #ffd7a8; letter-spacing: .05em; }
+    .res-line { font-size: .88em; color: #cfc4b6; margin-top: 4px; }
+    .res-hist { font-size: .9em; color: #d8c7b0; margin-top: 8px; }
+    .res-hist b { color: #ff9c8a; }
+    .res-note { font-size: .78em; color: #8b8177; margin-top: 8px; }
+
+    /* ==== 兵种面板 ==== */
+    .pal-btn {
+        display: grid; grid-template-columns: 10px 1fr auto; column-gap: 8px; row-gap: 1px;
+        align-items: center; width: 100%; text-align: left;
+        background: #2a2222; border: 1px solid #482a2a; color: #ddd;
+        border-radius: 8px; padding: 6px 9px; margin-bottom: 6px;
+        cursor: pointer; transition: background .12s, border-color .12s;
+    }
+    .pal-btn strong { font-size: .9em; color: #f0e2cc; font-weight: 600; }
+    .pal-btn em { font-style: normal; font-size: .78em; color: #e0b766; white-space: nowrap; }
+    .pal-btn small { grid-column: 2 / 4; font-size: .71em; color: #988f86; line-height: 1.4; }
+    .pal-btn .pal-dot { width: 10px; height: 10px; border-radius: 50%; grid-row: 1 / 3; align-self: center; }
+    .pal-btn:hover { background: #332727; }
+    .pal-btn.sel { border-color: #e0b766; background: #3b2c1c; box-shadow: inset 0 0 0 1px #e0b766; }
+    .pal-btn:disabled { opacity: .38; cursor: not-allowed; }
+    .pal-hint { font-size: .76em; color: #93897f; line-height: 1.7; margin: 10px 0 0; padding-top: 10px; border-top: 1px dashed #3f2a2a; }
+    .side-split { height: 10px; }
+    .bt-actions { display: flex; gap: 8px; margin-top: 8px; }
+    .bt-actions .bt-btn { flex: 1; padding: 6px 8px; font-size: .82em; text-align: center; }
+    .bt-foot { text-align: center; color: #6f665e; font-size: .76em; padding: 0 16px 24px; }
+
+    @media (max-width: 1080px) {
+        .bt-wrap { grid-template-columns: 1fr; }
+        .bt-sub { display: none; }
+        .bt-stage { order: 0; }
+        .bt-left { order: 1; }
+        .bt-right { order: 2; }
+        .camp-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 6px; }
+        .camp-btn { margin-bottom: 0; }
+        .pal-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 6px; }
+        .pal-grid .pal-btn { margin-bottom: 0; }
+    }
+    @media (max-width: 560px) {
+        .bt-wrap { padding: 10px 10px 24px; gap: 10px; }
+        .bt-title { font-size: .98em; }
+        .bt-btn { padding: 7px 11px; font-size: .85em; }
+    }
+</style>
+</head>
+<body>
+
+<header class="bt-top">
+    <a class="bt-back" href="index.html">← 返回主站</a>
+    <div class="bt-title">⚔ 战场搭建 · 抗战战役推演</div>
+    <div class="bt-sub">选战役 · 摆兵力 · 开战推演</div>
+</header>
+
+<main class="bt-wrap">
+    <!-- 左栏：战役选择 + 简报 -->
+    <aside class="bt-side bt-left">
+        <h3>选择战役</h3>
+        <div class="camp-list" id="campList"></div>
+        <div class="brief" id="brief"></div>
+    </aside>
+
+    <!-- 中间：战场 -->
+    <section class="bt-stage">
+        <div class="bt-stage-head">
+            <div class="bt-hud" id="hud"></div>
+            <div class="bt-controls">
+                <button id="btnFight" class="bt-btn primary" type="button">⚔ 开战</button>
+                <button id="btnSpeed" class="bt-btn" type="button">1×</button>
+                <button id="btnReset" class="bt-btn" type="button">↺ 重置</button>
+                <button id="btnClear" class="bt-btn" type="button">清空</button>
+            </div>
+        </div>
+        <div class="bt-canvas-wrap">
+            <canvas id="cv"></canvas>
+            <div id="toast"></div>
+        </div>
+        <div id="result"></div>
+    </section>
+
+    <!-- 右栏：兵种部署 -->
+    <aside class="bt-side bt-right">
+        <h3>中国军队 <span id="cnBudget"></span></h3>
+        <div class="pal-grid" id="palCn"></div>
+        <div class="side-split"></div>
+        <h3>侵华日军 <span id="jpBudget"></span></h3>
+        <div class="pal-grid" id="palJp"></div>
+        <p class="pal-hint">
+            ① 点选兵种 → 点战场放置（点一次放一个）<br>
+            ② 不选兵种时，按住已放单位可拖动<br>
+            ③ 右键点单位可拆除并返还配额<br>
+            ④ 双方都部署完后点「开战」
+        </p>
+    </aside>
+</main>
+<div class="bt-foot">历史教育互动演示 · 兵力与地形数值为简化设定，仅供理解战场态势，不等同于真实战役数据</div>
+
+<script>
+"use strict";
+
+// ===================== SIM-CORE-BEGIN =====================
+// 纯逻辑核心：不依赖 DOM，可独立做无头测试
+var MAP_W = 960, MAP_H = 600;
+var _uid = 0;
+
+function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
+
+var UNIT_TYPES = {
+    cn_inf:    { side: 'cn', name: '步兵师',   shape: 'inf',    cost: 3, hp: 140, atk: 12, rate: 0.90, range: 80,  speed: 17, r: 15, splash: 0,  desc: '近战主力，边推进边交火。' },
+    cn_mg:     { side: 'cn', name: '机枪阵地', shape: 'mg',     cost: 2, hp: 80,  atk: 6,  rate: 0.30, range: 105, speed: 0,  r: 14, splash: 0,  desc: '固定火力点，射速快、射程远。' },
+    cn_trench: { side: 'cn', name: '战壕工事', shape: 'trench', cost: 1, hp: 280, atk: 0,  rate: 1.00, range: 0,   speed: 0,  r: 18, splash: 0,  desc: '吸收火力、迟滞敌军，没有攻击力。' },
+    cn_arty:   { side: 'cn', name: '炮兵阵地', shape: 'arty',   cost: 4, hp: 75,  atk: 34, rate: 2.60, range: 240, speed: 0,  r: 15, splash: 56, desc: '远程溅射火力，需要前排保护。' },
+    jp_inf:    { side: 'jp', name: '步兵联队', shape: 'inf',    cost: 3, hp: 150, atk: 13, rate: 0.95, range: 80,  speed: 19, r: 15, splash: 0,  desc: '日军主力步兵，攻防均衡。' },
+    jp_mg:     { side: 'jp', name: '重机枪',   shape: 'mg',     cost: 2, hp: 80,  atk: 6,  rate: 0.30, range: 105, speed: 0,  r: 14, splash: 0,  desc: '固定机枪火力点。' },
+    jp_tank:   { side: 'jp', name: '战车',     shape: 'tank',   cost: 5, hp: 260, atk: 18, rate: 1.10, range: 92,  speed: 27, r: 17, splash: 0,  desc: '装甲突击单位，血厚、速度快。' },
+    jp_arty:   { side: 'jp', name: '炮兵阵地', shape: 'arty',   cost: 4, hp: 75,  atk: 34, rate: 2.60, range: 240, speed: 0,  r: 15, splash: 56, desc: '远程溅射火力。' },
+    jp_truck:  { side: 'jp', name: '辎重车队', shape: 'truck',  cost: 2, hp: 110, atk: 2,  rate: 1.20, range: 60,  speed: 22, r: 15, splash: 0,  desc: '运输队，战斗力弱，被伏击时的靶子。' }
+};
+
+// preset 项：[兵种, x, y]；mods: 各阵营 atk / hp / speed 倍率
+var CAMPAIGNS = {
+    pingxing: {
+        name: '平型关大捷', date: '1937.9.25',
+        link: 'ch04.html#tl-34', terrain: 'pingxing',
+        cnForce: '八路军第115师（林彪、聂荣臻）约1.2万人',
+        jpForce: '日军第5师团第21旅团一部及辎重车队约4000人',
+        brief: '八路军利用乔沟谷道两侧山地设伏，待日军辎重车队钻进口袋后突然开火，分段围歼。',
+        modText: '八路军伏击：攻击 +35%；日军谷道受阻：移动 -20%',
+        history: '八路军第115师在平型关东北公路两侧设伏，歼敌1000余人，击毁汽车百余辆，取得全国抗战以来第一个大胜仗。',
+        mods: { cn: { atk: 1.35, hp: 1.00, speed: 1.00 }, jp: { atk: 1.00, hp: 1.00, speed: 0.80 } },
+        budget: { cn: 24, jp: 22 },
+        preset: [
+            ['cn_inf', 250, 205], ['cn_inf', 340, 195], ['cn_inf', 430, 215], ['cn_inf', 540, 205], ['cn_inf', 640, 200],
+            ['cn_mg', 300, 250], ['cn_mg', 590, 250],
+            ['cn_arty', 470, 150],
+            ['jp_inf', 710, 300], ['jp_inf', 775, 308], ['jp_inf', 835, 296],
+            ['jp_truck', 640, 300], ['jp_truck', 575, 304], ['jp_truck', 505, 298],
+            ['jp_mg', 760, 345]
+        ]
+    },
+    taierzhuang: {
+        name: '台儿庄大捷', date: '1938.3.16—4.7',
+        link: 'ch01.html#battle-taierzhuang', terrain: 'taierzhuang',
+        cnForce: '第五战区 李宗仁部约29万人（第31师守城，第20军团侧击）',
+        jpForce: '日军第5、第10师团约5万人',
+        brief: '台儿庄城内巷战反复拉锯，守军死守城寨，外围部队从侧后夹击，里外合围。',
+        modText: '守军巷战：生命 +12%；日军水网阻滞：移动 -10%',
+        history: '中国军队在台儿庄与日军展开巷战，激战月余，歼敌1万余人，取得正面战场的重大胜利。',
+        mods: { cn: { atk: 1.00, hp: 1.12, speed: 1.00 }, jp: { atk: 1.00, hp: 1.00, speed: 0.90 } },
+        budget: { cn: 28, jp: 26 },
+        preset: [
+            ['cn_trench', 270, 195], ['cn_trench', 270, 385], ['cn_trench', 465, 280],
+            ['cn_inf', 320, 240], ['cn_inf', 310, 330], ['cn_inf', 390, 220], ['cn_inf', 390, 390], ['cn_inf', 450, 345],
+            ['cn_mg', 335, 285], ['cn_mg', 435, 195],
+            ['cn_arty', 272, 292],
+            ['jp_inf', 700, 230], ['jp_inf', 700, 300], ['jp_inf', 705, 390], ['jp_inf', 760, 345],
+            ['jp_tank', 790, 265],
+            ['jp_arty', 850, 330],
+            ['jp_mg', 672, 340]
+        ]
+    },
+    songhu: {
+        name: '淞沪会战', date: '1937.8.13—11.12',
+        link: 'ch01.html#battle-songhu', terrain: 'songhu',
+        cnForce: '中国军队约70万人（第87师、第88师、第36师等）',
+        jpForce: '日军约20余万人（第3、第9、第11、第13师团等）',
+        brief: '淞沪河网密布、市区街巷纵横。中国军队凭阵地工事顽强抵抗，日军凭海空火力与战车强攻。',
+        modText: '日军海空火力：攻击 +12%',
+        history: '中国军队血战三个月，11月12日上海失陷，但粉碎了日军“三个月灭亡中国”的狂妄企图。',
+        mods: { cn: { atk: 1.00, hp: 1.00, speed: 1.00 }, jp: { atk: 1.12, hp: 1.00, speed: 1.00 } },
+        budget: { cn: 30, jp: 30 },
+        preset: [
+            ['cn_inf', 330, 260], ['cn_inf', 300, 325], ['cn_inf', 335, 390], ['cn_inf', 255, 290], ['cn_inf', 250, 355],
+            ['cn_trench', 405, 250], ['cn_trench', 402, 320], ['cn_trench', 405, 395],
+            ['cn_mg', 360, 290], ['cn_mg', 362, 360],
+            ['cn_arty', 195, 320],
+            ['jp_inf', 640, 230], ['jp_inf', 648, 300], ['jp_inf', 645, 375], ['jp_inf', 720, 370],
+            ['jp_tank', 745, 290], ['jp_tank', 790, 240],
+            ['jp_arty', 850, 310],
+            ['jp_mg', 615, 420]
+        ]
+    },
+    nanjing: {
+        name: '南京保卫战', date: '1937.12.1—12.13',
+        link: 'ch01.html#battle-nanjing', terrain: 'nanjing',
+        cnForce: '南京卫戍军约10万人（第88师、第36师、教导总队等）',
+        jpForce: '华中方面军约20万人（第6、第9、第16、第114师团等）',
+        brief: '南京城墙与紫金山为天然屏障，中国守军依托城防工事，抵抗日军从东、南方向的进攻。',
+        modText: '城防工事：守军生命 +15%；日军火力优势：攻击 +15%',
+        history: '12月13日南京沦陷，日军随即展开长达六周的大屠杀，30余万同胞遇难。',
+        mods: { cn: { atk: 1.00, hp: 1.15, speed: 1.00 }, jp: { atk: 1.15, hp: 1.00, speed: 1.00 } },
+        budget: { cn: 28, jp: 30 },
+        preset: [
+            ['cn_trench', 300, 200], ['cn_trench', 300, 330], ['cn_trench', 470, 420], ['cn_trench', 395, 185],
+            ['cn_inf', 335, 255], ['cn_inf', 340, 360], ['cn_inf', 420, 305], ['cn_inf', 490, 255], ['cn_inf', 465, 395],
+            ['cn_mg', 395, 215], ['cn_mg', 390, 405],
+            ['cn_arty', 430, 300],
+            ['jp_inf', 650, 260], ['jp_inf', 670, 340], ['jp_inf', 700, 420], ['jp_inf', 630, 470],
+            ['jp_tank', 740, 300], ['jp_tank', 770, 400],
+            ['jp_arty', 845, 350],
+            ['jp_mg', 660, 520]
+        ]
+    },
+    wuhan: {
+        name: '武汉会战', date: '1938.6.12—10.25',
+        link: 'ch01.html#battle-wuhan', terrain: 'wuhan',
+        cnForce: '中国军队约100万人（第九战区 陈诚等）',
+        jpForce: '日军约30万人（华中派遣军 畑俊六、第11军 冈村宁次）',
+        brief: '战场沿长江两岸展开，湖泊丘陵交错。中国军队节节抵抗，逐次消耗日军有生力量。',
+        modText: '双方火力胶着：彼此攻击 +5%',
+        history: '武汉会战历时四个半月，毙伤日军万人以上，10月25日武汉失守；抗战由此进入相持阶段。',
+        mods: { cn: { atk: 1.05, hp: 1.00, speed: 1.00 }, jp: { atk: 1.05, hp: 1.00, speed: 1.00 } },
+        budget: { cn: 32, jp: 32 },
+        preset: [
+            ['cn_inf', 230, 230], ['cn_inf', 290, 185], ['cn_inf', 340, 280], ['cn_inf', 200, 300], ['cn_inf', 390, 225], ['cn_inf', 420, 315],
+            ['cn_mg', 255, 270], ['cn_mg', 365, 325],
+            ['cn_arty', 165, 255],
+            ['cn_trench', 385, 345], ['cn_trench', 415, 360],
+            ['jp_inf', 620, 420], ['jp_inf', 680, 370], ['jp_inf', 760, 330], ['jp_inf', 830, 255], ['jp_inf', 690, 445],
+            ['jp_tank', 740, 420], ['jp_tank', 800, 465],
+            ['jp_arty', 875, 470],
+            ['jp_mg', 645, 500]
+        ]
+    },
+    baituan: {
+        name: '百团大战', date: '1940.8.20—1941.1',
+        link: 'ch01.html#battle-baituan', terrain: 'baituan',
+        cnForce: '八路军105个团约20万人',
+        jpForce: '日军华北方面军及伪军若干',
+        brief: '八路军在正太铁路沿线同时发起破袭战：拆铁路、炸桥梁、拔据点，日军沿铁路线布防。',
+        modText: '八路军破袭：攻击 +30%；日军交通受阻：移动 -15%',
+        history: '百团大战打击了日军“囚笼政策”，振奋了全国抗战信心；具体战果与伤亡统计各家说法不一。',
+        mods: { cn: { atk: 1.30, hp: 1.00, speed: 1.00 }, jp: { atk: 1.00, hp: 1.00, speed: 0.85 } },
+        budget: { cn: 28, jp: 24 },
+        preset: [
+            ['cn_inf', 270, 215], ['cn_inf', 370, 208], ['cn_inf', 470, 220], ['cn_inf', 570, 212], ['cn_inf', 660, 222],
+            ['cn_mg', 330, 252], ['cn_mg', 540, 252],
+            ['cn_arty', 430, 165],
+            ['jp_inf', 300, 300], ['jp_inf', 400, 305], ['jp_inf', 510, 296], ['jp_inf', 610, 302],
+            ['jp_mg', 640, 262], ['jp_mg', 360, 342],
+            ['jp_arty', 700, 320]
+        ]
+    }
+};
+
+function createUnit(side, type, x, y, mods) {
+    var d = UNIT_TYPES[type];
+    var hpMul = (mods && mods[side] && mods[side].hp) || 1;
+    var hp = Math.round(d.hp * hpMul);
+    return {
+        id: ++_uid, side: side, type: type, x: x, y: y,
+        hp: hp, maxHp: hp, cd: Math.random() * 0.4, alive: true,
+        aim: side === 'cn' ? 0 : Math.PI
+    };
+}
+
+function newSim(key) {
+    var c = CAMPAIGNS[key];
+    var sim = {
+        key: key, units: [], projectiles: [], effects: [],
+        time: 0, ended: false, winner: null, limit: 120,
+        mods: JSON.parse(JSON.stringify(c.mods))
+    };
+    c.preset.forEach(function (p) {
+        var side = UNIT_TYPES[p[0]].side;
+        sim.units.push(createUnit(side, p[0], p[1], p[2], sim.mods));
+    });
+    return sim;
+}
+
+function tickEffects(s, dt) {
+    for (var i = 0; i < s.effects.length; i++) s.effects[i].t += dt;
+    s.effects = s.effects.filter(function (e) { return e.t < e.dur; });
+}
+
+function hurt(s, u, dmg) {
+    if (!u.alive) return;
+    u.hp -= dmg;
+    if (u.hp <= 0) {
+        u.hp = 0; u.alive = false;
+        s.effects.push({ kind: 'dead', x: u.x, y: u.y, t: 0, dur: 0.9 });
+    }
+}
+
+function nearestEnemy(s, u) {
+    var best = null, bd = Infinity;
+    for (var i = 0; i < s.units.length; i++) {
+        var o = s.units[i];
+        if (!o.alive || o.side === u.side) continue;
+        var d = (o.x - u.x) * (o.x - u.x) + (o.y - u.y) * (o.y - u.y);
+        if (d < bd) { bd = d; best = o; }
+    }
+    return best;
+}
+
+function aliveCount(s, side) {
+    var n = 0;
+    for (var i = 0; i < s.units.length; i++) if (s.units[i].alive && s.units[i].side === side) n++;
+    return n;
+}
+
+function stepSim(s, dt) {
+    var i, p, u, d, t;
+    // 1. 处理飞行中的弹道
+    for (i = 0; i < s.projectiles.length; i++) {
+        p = s.projectiles[i];
+        p.t += dt;
+        if (p.t >= p.dur) {
+            p.done = true;
+            if (p.kind === 'tracer') {
+                if (p.target && p.target.alive) hurt(s, p.target, p.dmg);
+            } else {
+                for (var j = 0; j < s.units.length; j++) {
+                    u = s.units[j];
+                    if (!u.alive || u.side === p.side) continue;
+                    var dd = Math.hypot(u.x - p.x2, u.y - p.y2);
+                    if (dd <= p.splash) {
+                        var k = Math.max(0.45, 1 - dd / p.splash * 0.55);
+                        hurt(s, u, p.dmg * k);
+                    }
+                }
+                s.effects.push({ kind: 'boom', x: p.x2, y: p.y2, t: 0, dur: 0.55, r: p.splash });
+            }
+        }
+    }
+    s.projectiles = s.projectiles.filter(function (q) { return !q.done; });
+
+    if (s.ended) { tickEffects(s, dt); return; }
+    s.time += dt;
+
+    // 2. 单位行为：索敌 → 移动 → 开火
+    for (i = 0; i < s.units.length; i++) {
+        u = s.units[i];
+        if (!u.alive) continue;
+        d = UNIT_TYPES[u.type];
+        t = nearestEnemy(s, u);
+        if (!t) continue;
+        var dx = t.x - u.x, dy = t.y - u.y;
+        var dist = Math.hypot(dx, dy) || 1;
+        u.aim = Math.atan2(dy, dx);
+        if (d.speed > 0 && dist > d.range * 0.86) {
+            var sp = d.speed * (s.mods[u.side].speed || 1) * dt;
+            var step = Math.min(sp, Math.max(0, dist - d.range * 0.86));
+            u.x = clamp(u.x + dx / dist * step, 18, MAP_W - 18);
+            u.y = clamp(u.y + dy / dist * step, 18, MAP_H - 18);
+        }
+        u.cd -= dt;
+        var inRange = Math.hypot(t.x - u.x, t.y - u.y) <= d.range * 1.03;
+        if (inRange && u.cd <= 0 && d.atk > 0) {
+            u.cd = d.rate;
+            var dmg = d.atk * (s.mods[u.side].atk || 1);
+            if (d.splash) {
+                var jx = (Math.random() - 0.5) * 26, jy = (Math.random() - 0.5) * 26;
+                s.projectiles.push({
+                    kind: 'shell', side: u.side,
+                    x1: u.x, y1: u.y,
+                    x2: clamp(t.x + jx, 10, MAP_W - 10), y2: clamp(t.y + jy, 10, MAP_H - 10),
+                    t: 0, dur: 0.65, dmg: dmg, splash: d.splash
+                });
+            } else {
+                s.projectiles.push({
+                    kind: 'tracer', side: u.side,
+                    x1: u.x, y1: u.y, x2: t.x, y2: t.y,
+                    t: 0, dur: 0.14, dmg: dmg, target: t
+                });
+            }
+        }
+    }
+
+    tickEffects(s, dt);
+
+    // 3. 胜负判定
+    var cn = aliveCount(s, 'cn'), jp = aliveCount(s, 'jp');
+    if (cn === 0 || jp === 0 || s.time >= s.limit) {
+        s.ended = true;
+        if (cn > 0 && jp === 0) s.winner = 'cn';
+        else if (jp > 0 && cn === 0) s.winner = 'jp';
+        else if (cn === 0 && jp === 0) s.winner = 'draw';
+        else {
+            var rcn = 0, rjp = 0;
+            for (i = 0; i < s.units.length; i++) {
+                u = s.units[i];
+                if (!u.alive) continue;
+                if (u.side === 'cn') rcn += u.hp / u.maxHp; else rjp += u.hp / u.maxHp;
+            }
+            s.winner = Math.abs(rcn - rjp) < Math.max(rcn, rjp) * 0.08 ? 'draw' : (rcn > rjp ? 'cn' : 'jp');
+        }
+    }
+}
+// ===================== SIM-CORE-END =====================
+
+// ===================== 地形绘制 =====================
+var SIDE = {
+    cn: { main: '#d8443a', light: '#ffb3a8', dark: '#7d1f1a', label: '中国军队' },
+    jp: { main: '#7d9cbd', light: '#d5e5f5', dark: '#2f4157', label: '侵华日军' }
+};
+
+function rng(seed) {
+    var s = seed >>> 0;
+    return function () { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+}
+function terrLabel(g, txt, x, y, color, size) {
+    g.save();
+    g.font = (size || 13) + 'px "Microsoft YaHei", sans-serif';
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = color || 'rgba(200,200,190,.45)';
+    g.fillText(txt, x, y);
+    g.restore();
+}
+function strokeCurve(g, pts) {
+    g.beginPath(); g.moveTo(pts[0][0], pts[0][1]);
+    for (var i = 1; i + 1 < pts.length; i += 2) {
+        g.quadraticCurveTo(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1]);
+    }
+    g.stroke();
+}
+function river(g, pts, w) {
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    g.strokeStyle = '#172730'; g.lineWidth = w + 10; strokeCurve(g, pts);
+    g.strokeStyle = '#20394a'; g.lineWidth = w; strokeCurve(g, pts);
+    g.strokeStyle = 'rgba(130,180,205,.18)'; g.lineWidth = Math.max(2, w * 0.18); strokeCurve(g, pts);
+}
+function ridges(g, top, r, baseH) {
+    for (var i = 0; i < 19; i++) {
+        var x = -20 + i * 54 + (r() - .5) * 24;
+        var h = baseH + r() * 55;
+        var y0 = top ? 0 : MAP_H;
+        g.fillStyle = i % 2 ? 'rgba(36,46,34,.9)' : 'rgba(29,38,29,.9)';
+        g.beginPath();
+        g.moveTo(x - 42, y0);
+        g.lineTo(x + (r() - .5) * 16, top ? h : y0 - h);
+        g.lineTo(x + 42, y0);
+        g.closePath(); g.fill();
+    }
+}
+function townRect(g, x, y, w, h, name) {
+    g.fillStyle = 'rgba(64,57,46,.5)';
+    g.fillRect(x, y, w, h);
+    g.strokeStyle = '#8c7a55'; g.lineWidth = 5;
+    g.strokeRect(x, y, w, h);
+    g.strokeStyle = 'rgba(220,200,150,.28)'; g.lineWidth = 1.2;
+    g.strokeRect(x + 6, y + 6, w - 12, h - 12);
+    if (name) terrLabel(g, name, x + w / 2, y + h / 2, 'rgba(226,208,170,.5)', 16);
+}
+
+var TERRAIN = {
+    pingxing: function (g, r) {
+        ridges(g, true, r, 96); ridges(g, false, r, 96);
+        g.fillStyle = 'rgba(70,62,44,.25)'; g.fillRect(0, 235, MAP_W, 130);
+        g.strokeStyle = '#463d2f'; g.lineWidth = 26; g.lineCap = 'butt';
+        g.beginPath(); g.moveTo(60, 300); g.lineTo(900, 300); g.stroke();
+        g.strokeStyle = 'rgba(200,180,130,.3)'; g.lineWidth = 2; g.setLineDash([14, 12]);
+        g.beginPath(); g.moveTo(60, 300); g.lineTo(900, 300); g.stroke(); g.setLineDash([]);
+        terrLabel(g, '乔沟 · 平型关谷道', 480, 345, 'rgba(205,195,165,.55)', 13);
+        terrLabel(g, '北侧山地（伏击阵地）', 480, 152, 'rgba(165,185,155,.5)', 12);
+        terrLabel(g, '南侧山地', 480, 472, 'rgba(165,185,155,.5)', 12);
+    },
+    taierzhuang: function (g, r) {
+        for (var i = 0; i < 30; i++) {
+            var fx = 40 + r() * 880, fy = 40 + r() * 520;
+            g.strokeStyle = 'rgba(120,110,80,.08)'; g.lineWidth = 1;
+            g.beginPath(); g.moveTo(fx, fy); g.lineTo(fx + 26, fy + 6); g.stroke();
+        }
+        river(g, [[600, -20], [590, 110], [606, 240], [592, 370], [602, 500], [594, 560], [598, 620]], 40);
+        terrLabel(g, '京杭大运河', 604, 568, 'rgba(150,190,210,.55)', 12);
+        townRect(g, 240, 170, 260, 260, '台儿庄城寨');
+        // 城门缺口
+        g.fillStyle = '#1c1a17';
+        g.fillRect(360, 164, 22, 12); g.fillRect(358, 424, 22, 12);
+        g.fillRect(234, 290, 12, 22); g.fillRect(494, 290, 12, 22);
+        terrLabel(g, '巷战区', 370, 372, 'rgba(205,188,150,.4)', 11);
+    },
+    songhu: function (g, r) {
+        // 长江口
+        g.fillStyle = '#1f3441';
+        g.beginPath(); g.moveTo(600, 0); g.quadraticCurveTo(700, 66, 810, 78);
+        g.quadraticCurveTo(900, 88, 960, 128); g.lineTo(960, 0); g.closePath(); g.fill();
+        terrLabel(g, '长江口', 820, 34, 'rgba(160,200,220,.6)', 15);
+        river(g, [[850, 120], [810, 190], [730, 300], [720, 380], [660, 470], [670, 560], [650, 630]], 28);
+        terrLabel(g, '黄浦江', 652, 446, 'rgba(160,200,220,.55)', 13);
+        river(g, [[-20, 300], [180, 280], [400, 312], [560, 296], [735, 300]], 10);
+        terrLabel(g, '苏州河', 220, 268, 'rgba(160,200,220,.5)', 12);
+        // 市区街块
+        for (var i = 0; i < 30; i++) {
+            var bx = 536 + (i % 6) * 48 + (r() - .5) * 10;
+            var by = 168 + Math.floor(i / 6) * 46 + (r() - .5) * 8;
+            if (bx > 700 && bx < 750) continue;
+            g.fillStyle = 'rgba(88,82,72,.42)';
+            g.fillRect(bx, by, 28 + r() * 8, 20 + r() * 8);
+        }
+        terrLabel(g, '上海市区', 686, 150, 'rgba(205,198,180,.5)', 13);
+    },
+    nanjing: function (g, r) {
+        river(g, [[-20, 175], [200, 135], [430, 112], [690, 72], [980, 58]], 84);
+        terrLabel(g, '长 江', 520, 72, 'rgba(160,200,220,.6)', 16);
+        g.fillStyle = 'rgba(42,58,42,.82)';
+        g.beginPath(); g.ellipse(662, 232, 96, 56, 0.3, 0, 6.3); g.fill();
+        g.fillStyle = 'rgba(54,72,52,.75)';
+        g.beginPath(); g.ellipse(652, 222, 60, 32, 0.3, 0, 6.3); g.fill();
+        terrLabel(g, '紫金山', 662, 236, 'rgba(172,196,168,.55)', 13);
+        townRect(g, 260, 180, 300, 270, '南京城');
+        // 城门
+        g.fillStyle = '#1c1a17';
+        g.fillRect(398, 444, 22, 12);   // 中华门（南）
+        g.fillRect(554, 330, 12, 20);   // 光华门（东）
+        g.fillRect(554, 232, 12, 20);   // 中山门（东）
+        g.fillRect(458, 174, 22, 12);   // 太平门（北）
+        terrLabel(g, '中华门', 410, 472, 'rgba(210,190,150,.5)', 11);
+        terrLabel(g, '光华门', 534, 340, 'rgba(210,190,150,.5)', 11);
+        terrLabel(g, '中山门', 534, 242, 'rgba(210,190,150,.5)', 11);
+        terrLabel(g, '太平门', 476, 156, 'rgba(210,190,150,.5)', 11);
+        terrLabel(g, '城墙', 300, 190, 'rgba(210,190,150,.42)', 11);
+    },
+    wuhan: function (g, r) {
+        river(g, [[-20, 545], [220, 475], [430, 392], [650, 268], [980, 118]], 74);
+        river(g, [[-20, 225], [140, 250], [290, 330], [360, 360], [432, 384]], 24);
+        g.fillStyle = '#1f3441';
+        g.beginPath(); g.ellipse(722, 468, 98, 40, -0.18, 0, 6.3); g.fill();
+        g.beginPath(); g.ellipse(826, 356, 48, 24, 0.4, 0, 6.3); g.fill();
+        terrLabel(g, '长 江', 548, 328, 'rgba(160,200,220,.6)', 16);
+        terrLabel(g, '汉水', 152, 236, 'rgba(160,200,220,.5)', 12);
+        terrLabel(g, '湖泊水网', 722, 470, 'rgba(160,200,220,.5)', 12);
+        terrLabel(g, '大别山', 170, 120, 'rgba(165,185,155,.45)', 12);
+        g.fillStyle = 'rgba(42,58,42,.6)';
+        g.beginPath(); g.ellipse(160, 112, 90, 42, 0, 0, 6.3); g.fill();
+    },
+    baituan: function (g, r) {
+        ridges(g, true, r, 112); ridges(g, false, r, 112);
+        g.fillStyle = 'rgba(70,62,44,.22)'; g.fillRect(0, 232, MAP_W, 136);
+        g.strokeStyle = '#4d4436'; g.lineWidth = 10;
+        g.beginPath(); g.moveTo(0, 300); g.lineTo(MAP_W, 300); g.stroke();
+        g.strokeStyle = '#cfc4a4'; g.lineWidth = 2; g.setLineDash([16, 16]);
+        g.beginPath(); g.moveTo(0, 300); g.lineTo(MAP_W, 300); g.stroke(); g.setLineDash([]);
+        terrLabel(g, '正太铁路', 130, 282, 'rgba(222,208,165,.6)', 13);
+        terrLabel(g, '太行山', 480, 132, 'rgba(165,185,155,.5)', 13);
+        terrLabel(g, '太行山', 480, 482, 'rgba(165,185,155,.5)', 13);
+    }
+};
+
+var DPR = Math.min(2, window.devicePixelRatio || 1);
+
+function makeTerrain(key) {
+    var c = document.createElement('canvas');
+    c.width = MAP_W * DPR; c.height = MAP_H * DPR;
+    var g = c.getContext('2d');
+    g.scale(DPR, DPR);
+    var seed = { pingxing: 11, taierzhuang: 23, songhu: 37, nanjing: 41, wuhan: 53, baituan: 67 }[key] || 7;
+    var r = rng(seed);
+    g.fillStyle = '#1b1916'; g.fillRect(0, 0, MAP_W, MAP_H);
+    for (var i = 0; i < 130; i++) {
+        g.globalAlpha = 0.22 + r() * 0.24;
+        g.fillStyle = ['#211e18', '#26221a', '#1d2018', '#252018'][i % 4];
+        g.beginPath(); g.ellipse(r() * MAP_W, r() * MAP_H, 26 + r() * 80, 16 + r() * 46, r() * 3.14, 0, 6.3); g.fill();
+    }
+    g.globalAlpha = 1;
+    g.strokeStyle = 'rgba(255,255,255,.035)'; g.lineWidth = 1;
+    for (var x = 0; x <= MAP_W; x += 60) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, MAP_H); g.stroke(); }
+    for (var y = 0; y <= MAP_H; y += 60) { g.beginPath(); g.moveTo(0, y); g.lineTo(MAP_W, y); g.stroke(); }
+    (TERRAIN[key] || TERRAIN.pingxing)(g, r);
+    g.strokeStyle = 'rgba(200,160,90,.22)'; g.lineWidth = 2; g.strokeRect(1, 1, MAP_W - 2, MAP_H - 2);
+    g.font = '12px "Microsoft YaHei", sans-serif';
+    g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+    g.fillStyle = 'rgba(210,190,150,.5)';
+    g.fillText('示意图 · 非精确地理坐标', 14, MAP_H - 14);
+    return c;
+}
+
+// ===================== 绘图辅助 =====================
+function roundRect(g, x, y, w, h, r) {
+    g.beginPath();
+    g.moveTo(x + r, y);
+    g.arcTo(x + w, y, x + w, y + h, r);
+    g.arcTo(x + w, y + h, x, y + h, r);
+    g.arcTo(x, y + h, x, y, r);
+    g.arcTo(x, y, x + w, y, r);
+    g.closePath();
+}
+
+function drawUnit(g, u) {
+    var d = UNIT_TYPES[u.type], c = SIDE[u.side], r = d.r;
+    // 影子
+    g.fillStyle = 'rgba(0,0,0,.4)';
+    g.beginPath(); g.ellipse(u.x, u.y + r * 0.78, r * 0.95, r * 0.45, 0, 0, 6.3); g.fill();
+
+    g.save();
+    g.translate(u.x, u.y);
+    if (d.shape === 'trench') {
+        g.fillStyle = '#3a3325'; g.strokeStyle = '#b39a62'; g.lineWidth = 1.5;
+        roundRect(g, -22, -11, 44, 22, 6); g.fill(); g.stroke();
+        g.strokeStyle = 'rgba(200,180,120,.45)';
+        for (var i = -14; i <= 14; i += 7) { g.beginPath(); g.moveTo(i, -9); g.lineTo(i, 9); g.stroke(); }
+    } else if (d.shape === 'tank' || d.shape === 'truck') {
+        g.rotate(u.aim);
+        if (d.shape === 'tank') {
+            g.fillStyle = c.dark; roundRect(g, -18, -12, 36, 24, 6); g.fill();
+            g.strokeStyle = c.light; g.lineWidth = 1.6; roundRect(g, -18, -12, 36, 24, 6); g.stroke();
+            g.fillStyle = c.main; g.beginPath(); g.arc(0, 0, 8, 0, 6.3); g.fill();
+            g.strokeStyle = c.light; g.lineWidth = 3; g.beginPath(); g.moveTo(4, 0); g.lineTo(24, 0); g.stroke();
+        } else {
+            g.fillStyle = c.main; roundRect(g, -16, -9, 32, 18, 4); g.fill();
+            g.fillStyle = c.light; roundRect(g, 8, -7, 10, 14, 2); g.fill();
+            g.fillStyle = '#111'; g.beginPath(); g.arc(-8, 10, 4, 0, 6.3); g.arc(8, 10, 4, 0, 6.3); g.fill();
+        }
+    } else {
+        g.fillStyle = c.dark; g.beginPath(); g.arc(0, 0, r, 0, 6.3); g.fill();
+        g.fillStyle = c.main; g.beginPath(); g.arc(0, 0, r - 2.5, 0, 6.3); g.fill();
+        g.strokeStyle = c.light; g.lineWidth = 1.6; g.beginPath(); g.arc(0, 0, r, 0, 6.3); g.stroke();
+        if (d.shape === 'inf') {
+            g.fillStyle = c.light; g.beginPath(); g.arc(0, -3, 4, 0, 6.3); g.fill();
+            g.fillStyle = c.dark; g.beginPath(); g.arc(0, 4, 7, Math.PI, 0); g.fill();
+            g.save(); g.rotate(u.aim);
+            g.strokeStyle = c.light; g.lineWidth = 2.4;
+            g.beginPath(); g.moveTo(4, 3); g.lineTo(r + 6, 3); g.stroke();
+            g.restore();
+        } else if (d.shape === 'mg') {
+            g.strokeStyle = c.light; g.lineWidth = 2;
+            g.beginPath();
+            g.moveTo(-5, -3); g.lineTo(8, -6);
+            g.moveTo(-5, 0); g.lineTo(10, 0);
+            g.moveTo(-5, 3); g.lineTo(8, 6);
+            g.stroke();
+        } else if (d.shape === 'arty') {
+            g.save(); g.rotate(u.aim);
+            g.strokeStyle = c.light; g.lineWidth = 4;
+            g.beginPath(); g.moveTo(0, 0); g.lineTo(r + 10, 0); g.stroke();
+            g.restore();
+            g.fillStyle = c.dark; g.beginPath(); g.arc(0, 0, 5, 0, 6.3); g.fill();
+            g.fillStyle = c.light; g.beginPath(); g.arc(-6, 6, 3.5, 0, 6.3); g.fill();
+        }
+    }
+    g.restore();
+
+    // 血条
+    if (u.hp < u.maxHp) {
+        var bw = 36, bh = 4, bx = u.x - bw / 2, by = u.y - r - 10;
+        g.fillStyle = 'rgba(0,0,0,.65)'; g.fillRect(bx - 1, by - 1, bw + 2, bh + 2);
+        g.fillStyle = u.side === 'cn' ? '#ff8a7a' : '#a9cdf0';
+        g.fillRect(bx, by, bw * (u.hp / u.maxHp), bh);
+    }
+    // 名称
+    g.font = '11px "Microsoft YaHei", sans-serif';
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = 'rgba(15,12,10,.75)'; g.fillText(d.name, u.x + 1, u.y + r + 13);
+    g.fillStyle = 'rgba(238,228,208,.88)'; g.fillText(d.name, u.x, u.y + r + 12);
+}
+
+function drawProj(g, p) {
+    var k = Math.min(1, p.t / p.dur);
+    if (p.kind === 'tracer') {
+        g.strokeStyle = p.side === 'cn' ? 'rgba(255,196,128,.85)' : 'rgba(170,220,255,.85)';
+        g.lineWidth = 1.6;
+        g.beginPath(); g.moveTo(p.x1, p.y1); g.lineTo(p.x2, p.y2); g.stroke();
+    } else {
+        var x = p.x1 + (p.x2 - p.x1) * k;
+        var y = p.y1 + (p.y2 - p.y1) * k - Math.sin(Math.PI * k) * 46;
+        g.fillStyle = 'rgba(0,0,0,.35)';
+        g.beginPath(); g.ellipse(p.x1 + (p.x2 - p.x1) * k, p.y1 + (p.y2 - p.y1) * k, 4, 2, 0, 0, 6.3); g.fill();
+        g.fillStyle = '#ffcf8a'; g.beginPath(); g.arc(x, y, 3.6, 0, 6.3); g.fill();
+    }
+}
+
+function drawEffect(g, e) {
+    var k = Math.min(1, e.t / e.dur);
+    if (e.kind === 'boom') {
+        g.globalAlpha = 1 - k;
+        g.strokeStyle = '#ffb257'; g.lineWidth = 2.5;
+        g.beginPath(); g.arc(e.x, e.y, Math.max(2, e.r * (0.25 + 0.75 * k)), 0, 6.3); g.stroke();
+        g.fillStyle = 'rgba(255,150,60,.32)';
+        g.beginPath(); g.arc(e.x, e.y, Math.max(1, e.r * 0.5 * (1 - k)), 0, 6.3); g.fill();
+        g.globalAlpha = 1;
+    } else if (e.kind === 'dead') {
+        g.globalAlpha = (1 - k) * 0.55;
+        g.fillStyle = '#6b6058';
+        g.beginPath(); g.arc(e.x + 4 * k, e.y - 14 * k, 8 + 12 * k, 0, 6.3); g.fill();
+        g.beginPath(); g.arc(e.x - 6 * k, e.y - 18 * k, 6 + 9 * k, 0, 6.3); g.fill();
+        g.globalAlpha = 1;
+    } else if (e.kind === 'place') {
+        g.globalAlpha = 1 - k; g.strokeStyle = '#ffe08a'; g.lineWidth = 1.5;
+        g.beginPath(); g.arc(e.x, e.y, 8 + 18 * k, 0, 6.3); g.stroke();
+        g.globalAlpha = 1;
+    }
+}
+
+// ===================== 页面状态与交互 =====================
+function $(id) { return document.getElementById(id); }
+var cv = $('cv'), ctx = cv.getContext('2d');
+cv.width = MAP_W * DPR; cv.height = MAP_H * DPR;
+ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+
+var state = {
+    campaign: 'pingxing',
+    selected: null,
+    running: false,
+    speed: 1,
+    spent: { cn: 0, jp: 0 },
+    hover: { x: 0, y: 0, in: false },
+    snap: null
+};
+var sim = null, terrain = null, drag = null, toastTimer = null;
+
+function camp() { return CAMPAIGNS[state.campaign]; }
+
+function syncSpent() {
+    state.spent.cn = 0; state.spent.jp = 0;
+    sim.units.forEach(function (u) {
+        if (u.alive) state.spent[u.side] += UNIT_TYPES[u.type].cost;
+    });
+}
+
+function toast(msg) {
+    var t = $('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.classList.remove('show'); }, 1900);
+}
+
+function renderCampaigns() {
+    var wrap = $('campList');
+    wrap.innerHTML = '';
+    Object.keys(CAMPAIGNS).forEach(function (k) {
+        var c = CAMPAIGNS[k];
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'camp-btn' + (state.campaign === k ? ' on' : '');
+        b.innerHTML = '<span>' + c.name + '</span><small>' + c.date + '</small>';
+        b.addEventListener('click', function () {
+            if (state.campaign === k && sim && sim.time === 0) return;
+            loadCampaign(k);
+        });
+        wrap.appendChild(b);
+    });
+}
+
+function renderBrief() {
+    var c = camp();
+    $('brief').innerHTML =
+        '<div class="brief-name">' + c.name + '</div>' +
+        '<div class="brief-date">' + c.date + '</div>' +
+        '<p>' + c.brief + '</p>' +
+        '<table class="brief-tbl">' +
+        '<tr><th>中国军队</th><td>' + c.cnForce + '</td></tr>' +
+        '<tr><th>侵华日军</th><td>' + c.jpForce + '</td></tr>' +
+        '<tr><th>地形修正</th><td>' + c.modText + '</td></tr>' +
+        '</table>' +
+        '<p class="brief-hist"><b>史实：</b>' + c.history + '</p>' +
+        '<a class="brief-link" href="' + c.link + '">查看史料章节 →</a>';
+}
+
+function updateBudgetUi() {
+    var c = camp();
+    [['cn', 'cnBudget'], ['jp', 'jpBudget']].forEach(function (pair) {
+        var el = $(pair[1]);
+        var used = state.spent[pair[0]], max = c.budget[pair[0]];
+        el.textContent = '配额 ' + used + ' / ' + max;
+        el.className = used >= max ? 'quota-full' : 'quota-ok';
+    });
+}
+
+function renderPalette() {
+    ['cn', 'jp'].forEach(function (side) {
+        var wrap = $(side === 'cn' ? 'palCn' : 'palJp');
+        wrap.innerHTML = '';
+        Object.keys(UNIT_TYPES).forEach(function (k) {
+            var d = UNIT_TYPES[k];
+            if (d.side !== side) return;
+            var btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'pal-btn' + (state.selected && state.selected.type === k ? ' sel' : '');
+            var afford = state.spent[side] + d.cost <= camp().budget[side];
+            btn.disabled = state.running || !afford;
+            btn.title = d.desc;
+            btn.innerHTML =
+                '<span class="pal-dot" style="background:' + SIDE[side].main + '"></span>' +
+                '<strong>' + d.name + '</strong><em>' + d.cost + '点</em>' +
+                '<small>HP ' + d.hp + ' · 攻 ' + d.atk + (d.splash ? '（溅射）' : '') +
+                ' · 程 ' + d.range + (d.speed ? ' · 速 ' + d.speed : '') + '</small>';
+            btn.addEventListener('click', function () {
+                if (state.running) return;
+                if (state.selected && state.selected.type === k) state.selected = null;
+                else state.selected = { side: side, type: k };
+                renderPalette();
+            });
+            wrap.appendChild(btn);
+        });
+    });
+    updateBudgetUi();
+}
+
+function updateHud() {
+    var c = camp();
+    var extra = '';
+    if (sim.time > 0) {
+        extra = ' · 推演 <b>' + Math.floor(sim.time) + 's</b> · 中方 <b>' + aliveCount(sim, 'cn') + '</b> / 日军 <b>' + aliveCount(sim, 'jp') + '</b>';
+    }
+    $('hud').innerHTML = c.name + '（' + c.date + '）' + extra;
+}
+
+function updateFightBtn() {
+    var b = $('btnFight');
+    if (state.running) b.textContent = '⏸ 暂停';
+    else if (sim.ended) b.textContent = '⚔ 再战一次';
+    else if (sim.time > 0) b.textContent = '▶ 继续';
+    else b.textContent = '⚔ 开战';
+    b.disabled = false;
+}
+
+function clearResult() {
+    var el = $('result');
+    el.className = '';
+    el.innerHTML = '';
+}
+
+function showResult() {
+    var c = camp();
+    var cn = aliveCount(sim, 'cn'), jp = aliveCount(sim, 'jp');
+    var head, cls;
+    if (sim.winner === 'cn') { head = '推演结果：中国军队获胜'; cls = 'win'; }
+    else if (sim.winner === 'jp') { head = '推演结果：侵华日军获胜'; cls = 'lose'; }
+    else { head = '推演结果：双方僵持（未分胜负）'; cls = 'draw'; }
+    var timeout = sim.time >= sim.limit ? '（已达 ' + sim.limit + ' 秒推演时限，按剩余兵力比例判定）' : '';
+    var el = $('result');
+    el.className = 'show ' + cls;
+    el.innerHTML =
+        '<div class="res-head">' + head + '</div>' +
+        '<div class="res-line">剩余兵力：中国军队 ' + cn + ' 个单位 · 侵华日军 ' + jp + ' 个单位 · 用时 ' + Math.round(sim.time) + ' 秒 ' + timeout + '</div>' +
+        '<div class="res-hist"><b>史实对照：</b>' + c.history + '</div>' +
+        '<div class="res-note">推演为简化模型，兵种数值与地形加成为游戏设定，不等同于真实战役进程；点击「开战」可依同一部署再推演一次，点「重置」可恢复史实预设部署。</div>';
+}
+
+function editReset() {
+    if (sim.ended) {
+        sim.ended = false; sim.winner = null; sim.time = 0;
+        sim.projectiles = []; sim.effects = [];
+        state.snap = null;
+        clearResult();
+        updateFightBtn();
+    }
+}
+
+function canEdit() {
+    if (state.running) return false;
+    if (sim.time > 0 && !sim.ended) { toast('推演进行中，请先点「重置」再调整部署。'); return false; }
+    return true;
+}
+
+function tryPlace(x, y) {
+    var sel = state.selected; if (!sel) return;
+    if (!canEdit()) return;
+    var d = UNIT_TYPES[sel.type], c = camp();
+    if (state.spent[sel.side] + d.cost > c.budget[sel.side]) { toast('配额不足，拆掉一些单位或换更便宜的兵种。'); return; }
+    if (x < 16 || x > MAP_W - 16 || y < 16 || y > MAP_H - 16) { toast('请把单位放在战场范围内。'); return; }
+    if (sim.units.some(function (u) { return u.alive && Math.hypot(u.x - x, u.y - y) < 22; })) { toast('这里已经有单位了，换个位置。'); return; }
+    editReset();
+    var u = createUnit(sel.side, sel.type, x, y, sim.mods);
+    u.cd = 0;
+    sim.units.push(u);
+    state.spent[sel.side] += d.cost;
+    sim.effects.push({ kind: 'place', x: x, y: y, t: 0, dur: 0.3 });
+    if (state.spent[sel.side] + d.cost > c.budget[sel.side]) state.selected = null;
+    renderPalette();
+}
+
+function removeUnit(u) {
+    if (!canEdit()) return;
+    editReset();
+    u.alive = false;
+    sim.units = sim.units.filter(function (x) { return x !== u; });
+    state.spent[u.side] -= UNIT_TYPES[u.type].cost;
+    renderPalette();
+}
+
+function hitUnit(x, y) {
+    var best = null, bd = Infinity;
+    for (var i = 0; i < sim.units.length; i++) {
+        var u = sim.units[i];
+        if (!u.alive) continue;
+        var d = Math.hypot(u.x - x, u.y - y);
+        var rad = UNIT_TYPES[u.type].shape === 'trench' ? 24 : UNIT_TYPES[u.type].r + 6;
+        if (d <= rad && d < bd) { bd = d; best = u; }
+    }
+    return best;
+}
+
+function toMap(e) {
+    var r = cv.getBoundingClientRect();
+    return { x: (e.clientX - r.left) / r.width * MAP_W, y: (e.clientY - r.top) / r.height * MAP_H };
+}
+
+// ==== 按钮动作 ====
+function handleFight() {
+    if (state.running) {
+        state.running = false;
+        updateFightBtn();
+        renderPalette();
+        return;
+    }
+    if (sim.ended) {
+        if (state.snap) sim = JSON.parse(JSON.stringify(state.snap));
+        else { loadCampaign(state.campaign); }
+        state.snap = JSON.parse(JSON.stringify(sim));
+        clearResult();
+        state.running = true;
+        state.selected = null;
+    } else {
+        if (!sim.units.some(function (u) { return u.alive && u.side === 'cn'; }) ||
+            !sim.units.some(function (u) { return u.alive && u.side === 'jp'; })) {
+            toast('双方都至少要有 1 个单位才能开战。');
+            return;
+        }
+        if (sim.time === 0) state.snap = JSON.parse(JSON.stringify(sim));
+        state.running = true;
+        state.selected = null;
+    }
+    renderPalette();
+    updateFightBtn();
+}
+
+function loadCampaign(key) {
+    state.campaign = key;
+    state.running = false;
+    state.selected = null;
+    state.speed = 1;
+    state.snap = null;
+    drag = null;
+    sim = newSim(key);
+    terrain = makeTerrain(CAMPAIGNS[key].terrain);
+    syncSpent();
+    clearResult();
+    $('btnSpeed').textContent = '1×';
+    renderCampaigns();
+    renderBrief();
+    renderPalette();
+    updateFightBtn();
+    updateHud();
+}
+
+$('btnFight').addEventListener('click', handleFight);
+
+$('btnSpeed').addEventListener('click', function () {
+    var arr = [1, 2, 4];
+    state.speed = arr[(arr.indexOf(state.speed) + 1) % arr.length];
+    this.textContent = state.speed + '×';
+});
+
+$('btnReset').addEventListener('click', function () {
+    loadCampaign(state.campaign);
+    toast('已恢复史实预设部署。');
+});
+
+$('btnClear').addEventListener('click', function () {
+    if (state.running) { state.running = false; }
+    sim = {
+        key: state.campaign, units: [], projectiles: [], effects: [],
+        time: 0, ended: false, winner: null, limit: 120,
+        mods: JSON.parse(JSON.stringify(camp().mods))
+    };
+    state.spent.cn = 0; state.spent.jp = 0;
+    state.selected = null; state.snap = null; drag = null;
+    clearResult();
+    renderPalette();
+    updateFightBtn();
+    updateHud();
+    toast('战场已清空，开始自由搭建吧。');
+});
+
+// ==== 画布交互 ====
+cv.addEventListener('pointerdown', function (e) {
+    if (e.button === 2) return;
+    var p = toMap(e);
+    if (state.running) return;
+    if (state.selected) { tryPlace(p.x, p.y); return; }
+    if (!canEdit()) return;
+    var hit = hitUnit(p.x, p.y);
+    if (hit) {
+        drag = { u: hit, dx: hit.x - p.x, dy: hit.y - p.y, moved: false };
+        try { cv.setPointerCapture(e.pointerId); } catch (err) { }
+    }
+});
+
+cv.addEventListener('pointermove', function (e) {
+    var p = toMap(e);
+    state.hover.x = p.x; state.hover.y = p.y; state.hover.in = true;
+    if (drag) {
+        drag.u.x = clamp(p.x + drag.dx, 16, MAP_W - 16);
+        drag.u.y = clamp(p.y + drag.dy, 16, MAP_H - 16);
+        drag.moved = true;
+    }
+});
+
+cv.addEventListener('pointerup', function () {
+    if (drag) {
+        if (drag.moved) editReset();
+        drag = null;
+    }
+});
+cv.addEventListener('pointercancel', function () { drag = null; });
+cv.addEventListener('pointerleave', function () { state.hover.in = false; });
+cv.addEventListener('contextmenu', function (e) {
+    e.preventDefault();
+    var p = toMap(e);
+    if (state.running) return;
+    var hit = hitUnit(p.x, p.y);
+    if (hit) removeUnit(hit);
+});
+document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') { state.selected = null; renderPalette(); }
+});
+
+// ==== 主渲染 ====
+function drawGhost(g) {
+    var sel = state.selected, d = UNIT_TYPES[sel.type], c = camp();
+    var x = state.hover.x, y = state.hover.y;
+    var ok = state.spent[sel.side] + d.cost <= c.budget[sel.side] &&
+        x > 16 && x < MAP_W - 16 && y > 16 && y < MAP_H - 16 &&
+        !sim.units.some(function (u) { return u.alive && Math.hypot(u.x - x, u.y - y) < 22; });
+    g.save();
+    g.globalAlpha = 0.6;
+    g.strokeStyle = ok ? '#ffe08a' : '#ff6b6b'; g.lineWidth = 1.6; g.setLineDash([5, 5]);
+    g.beginPath(); g.arc(x, y, d.r, 0, 6.3); g.stroke();
+    g.setLineDash([]);
+    if (d.range > 0) {
+        g.globalAlpha = 0.2;
+        g.beginPath(); g.arc(x, y, d.range, 0, 6.3); g.stroke();
+    }
+    g.restore();
+}
+
+function render() {
+    ctx.clearRect(0, 0, MAP_W, MAP_H);
+    if (terrain) ctx.drawImage(terrain, 0, 0, MAP_W, MAP_H);
+    else { ctx.fillStyle = '#161311'; ctx.fillRect(0, 0, MAP_W, MAP_H); }
+
+    // 悬浮/拖拽单位的射程圈
+    if (state.hover.in && !state.selected && !state.running) {
+        var hu = drag ? drag.u : hitUnit(state.hover.x, state.hover.y);
+        if (hu) {
+            var hd = UNIT_TYPES[hu.type];
+            if (hd.range > 0) {
+                ctx.save();
+                ctx.strokeStyle = SIDE[hu.side].light; ctx.globalAlpha = 0.22; ctx.lineWidth = 1.2;
+                ctx.setLineDash([4, 6]);
+                ctx.beginPath(); ctx.arc(hu.x, hu.y, hd.range, 0, 6.3); ctx.stroke();
+                ctx.restore();
+            }
+        }
+    }
+
+    // 单位
+    var list = sim.units.filter(function (u) { return u.alive; }).sort(function (a, b) { return a.y - b.y; });
+    for (var i = 0; i < list.length; i++) drawUnit(ctx, list[i]);
+
+    // 特效 / 弹道
+    for (var k = 0; k < sim.effects.length; k++) drawEffect(ctx, sim.effects[k]);
+    for (var j = 0; j < sim.projectiles.length; j++) drawProj(ctx, sim.projectiles[j]);
+
+    // 放置预览
+    if (!state.running && state.selected && state.hover.in) drawGhost(ctx);
+}
+
+// ==== 主循环 ====
+var lastT = performance.now();
+function loop(now) {
+    var rawDt = Math.min(0.05, Math.max(0, (now - lastT) / 1000));
+    lastT = now;
+    if (state.running && !sim.ended) {
+        var remain = rawDt * state.speed;
+        var guard = 0;
+        while (remain > 0 && !sim.ended && guard < 40) {
+            var d = Math.min(1 / 30, remain);
+            stepSim(sim, d);
+            remain -= d; guard++;
+        }
+        if (sim.ended) {
+            state.running = false;
+            showResult();
+            updateFightBtn();
+            renderPalette();
+        }
+    } else if (!state.running) {
+        tickEffects(sim, rawDt);
+    }
+    render();
+    updateHud();
+    requestAnimationFrame(loop);
+}
+
+// ==== 启动 ====
+loadCampaign('pingxing');
+toast('先在两侧点选兵种摆上战场，配好两军后点「开战」。');
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

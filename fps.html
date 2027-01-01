@@ -1,0 +1,963 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>第一人称拆楼 · 抗战工事物理推演 — 铭记历史</title>
+<link rel="icon" href="data:,">
+<style>
+    :root {
+        --gold: #c9a86a;
+        --gold-hi: #e8c88a;
+        --red: #b71c1c;
+        --ink: #151210;
+        --panel: rgba(24, 20, 18, 0.86);
+    }
+    * { box-sizing: border-box; }
+    html, body {
+        margin: 0; height: 100%; overflow: hidden;
+        background: var(--ink); color: #e8e0d0;
+        font-family: "Noto Serif SC", "Songti SC", "SimSun", "Microsoft YaHei", serif;
+        -webkit-user-select: none; user-select: none;
+    }
+    #stage { position: fixed; inset: 0; }
+    #gl { display: block; width: 100%; height: 100%; }
+    #vignette {
+        position: absolute; inset: 0; pointer-events: none;
+        background: radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,0.55) 100%);
+    }
+    /* 准星 */
+    #crosshair {
+        position: absolute; left: 50%; top: 50%; width: 26px; height: 26px;
+        transform: translate(-50%, -50%); pointer-events: none; opacity: 0.85;
+    }
+    #crosshair::before, #crosshair::after {
+        content: ""; position: absolute; background: var(--gold-hi);
+        box-shadow: 0 0 4px rgba(0,0,0,0.9);
+    }
+    #crosshair::before { left: 50%; top: 0; width: 2px; height: 100%; transform: translateX(-50%); }
+    #crosshair::after { top: 50%; left: 0; height: 2px; width: 100%; transform: translateY(-50%); }
+    #crosshair i {
+        position: absolute; left: 50%; top: 50%; width: 8px; height: 8px;
+        border: 1px solid var(--gold-hi); border-radius: 50%;
+        transform: translate(-50%, -50%);
+    }
+    /* HUD */
+    #hud {
+        position: absolute; top: 0; left: 0; right: 0; padding: 12px 16px;
+        display: flex; align-items: center; gap: 18px; flex-wrap: wrap;
+        background: linear-gradient(to bottom, rgba(10,8,6,0.82), rgba(10,8,6,0));
+        pointer-events: none;
+    }
+    #hud .hud-name { font-size: 17px; letter-spacing: 0.08em; color: var(--gold-hi); text-shadow: 0 1px 4px #000; }
+    #hud .hud-name small { font-size: 11px; color: #b9a98c; letter-spacing: 0.05em; margin-left: 8px; font-weight: normal; }
+    #hud .hud-item { font-size: 12px; color: #cbbfa8; letter-spacing: 0.06em; }
+    #ammo { display: inline-flex; gap: 5px; vertical-align: middle; margin-left: 6px; }
+    #ammo b {
+        display: inline-block; width: 9px; height: 16px; border-radius: 2px 2px 1px 1px;
+        background: linear-gradient(#f0c060, #b3781f); box-shadow: 0 0 4px rgba(0,0,0,0.7);
+    }
+    #ammo b.used { background: #3a332c; box-shadow: none; }
+    #dmg-wrap { display: inline-flex; align-items: center; gap: 8px; vertical-align: middle; }
+    #dmg-bar {
+        width: 150px; height: 8px; background: rgba(255,255,255,0.12);
+        border: 1px solid rgba(201,168,106,0.45); border-radius: 4px; overflow: hidden; position: relative;
+    }
+    #dmg-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #8a3b2a, #e0863a); transition: width 0.25s; }
+    #dmg-mark { position: absolute; top: -2px; bottom: -2px; width: 2px; background: #e8c88a; left: 55%; }
+    #dmg-txt { font-size: 13px; color: var(--gold-hi); min-width: 42px; }
+    /* 侧栏 */
+    #side {
+        position: absolute; left: 14px; top: 64px; width: 176px;
+        background: var(--panel); border: 1px solid rgba(201,168,106,0.28);
+        border-radius: 8px; padding: 10px; backdrop-filter: blur(4px);
+    }
+    #side .side-h { font-size: 12px; letter-spacing: 0.2em; color: #9c8f78; margin: 2px 4px 8px; }
+    #level-list { display: flex; flex-direction: column; gap: 6px; }
+    #level-list button {
+        display: block; width: 100%; text-align: left; cursor: pointer;
+        background: rgba(255,255,255,0.03); color: #d8cdb8;
+        border: 1px solid rgba(201,168,106,0.18); border-radius: 6px;
+        padding: 7px 9px; font-family: inherit; font-size: 13px; letter-spacing: 0.04em;
+        transition: background 0.15s, border-color 0.15s;
+    }
+    #level-list button small { display: block; font-size: 10px; color: #8f8574; letter-spacing: 0.03em; margin-top: 2px; }
+    #level-list button:hover { background: rgba(201,168,106,0.12); }
+    #level-list button.on { border-color: var(--gold); background: rgba(183,28,28,0.28); color: #fff0d6; }
+    #side .side-tip { margin-top: 10px; font-size: 11px; line-height: 1.7; color: #8f8574; border-top: 1px dashed rgba(201,168,106,0.2); padding-top: 8px; }
+    /* 底部提示 */
+    #foot {
+        position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%);
+        font-size: 12px; color: #a99e8a; letter-spacing: 0.08em;
+        background: rgba(10,8,6,0.55); padding: 6px 14px; border-radius: 20px;
+        pointer-events: none; white-space: nowrap;
+    }
+    #foot kbd {
+        display: inline-block; border: 1px solid rgba(201,168,106,0.45); border-radius: 3px;
+        padding: 0 5px; font-size: 11px; color: var(--gold-hi); font-family: Consolas, monospace;
+    }
+    /* 遮罩层 */
+    #overlay, #result {
+        position: absolute; inset: 0; display: none; align-items: center; justify-content: center;
+        background: rgba(8, 6, 5, 0.72); backdrop-filter: blur(3px); z-index: 20; padding: 20px;
+    }
+    #overlay.show, #result.show { display: flex; }
+    .card {
+        max-width: 520px; width: 100%; background: #1d1815;
+        border: 1px solid rgba(201,168,106,0.4); border-radius: 10px;
+        padding: 24px 26px; box-shadow: 0 18px 60px rgba(0,0,0,0.6); text-align: center;
+    }
+    .card h2 { margin: 0 0 6px; font-size: 22px; color: var(--gold-hi); letter-spacing: 0.1em; }
+    .card .sub { font-size: 12px; color: #93876f; letter-spacing: 0.08em; margin-bottom: 16px; }
+    .card p { font-size: 13.5px; line-height: 1.85; color: #c9bda6; margin: 8px 0; text-align: left; }
+    .card p.fact { border-left: 3px solid #b71c1c; padding-left: 10px; background: rgba(183,28,28,0.1); }
+    .card .keys { font-size: 12.5px; color: #a99e8a; line-height: 2; margin: 12px 0 18px; text-align: left; }
+    .btn {
+        display: inline-block; margin: 4px 5px; padding: 10px 22px; cursor: pointer;
+        font-family: inherit; font-size: 14px; letter-spacing: 0.12em;
+        color: #f5e9cf; background: var(--red); border: 1px solid #d24a3a; border-radius: 6px;
+        transition: background 0.15s, transform 0.1s;
+    }
+    .btn:hover { background: #cf2626; }
+    .btn:active { transform: scale(0.97); }
+    .btn.ghost { background: transparent; border-color: rgba(201,168,106,0.45); color: var(--gold-hi); }
+    .btn.ghost:hover { background: rgba(201,168,106,0.14); }
+    #result .res-title { font-size: 24px; letter-spacing: 0.12em; margin-bottom: 4px; }
+    #result .res-title.win { color: #f2d38a; }
+    #result .res-title.lose { color: #d08a7a; }
+    #result .res-stat { font-size: 13px; color: #b0a48c; margin-bottom: 14px; }
+    .loading {
+        position: absolute; inset: 0; display: none; align-items: center; justify-content: center;
+        background: rgba(8,6,5,0.65); z-index: 30; font-size: 14px; letter-spacing: 0.2em; color: var(--gold-hi);
+    }
+    .loading.show { display: flex; }
+    /* 移动端开火按钮 */
+    #fire-btn {
+        display: none; position: absolute; right: 22px; bottom: 60px; width: 78px; height: 78px;
+        border-radius: 50%; border: 2px solid var(--gold); background: rgba(183,28,28,0.75);
+        color: #fff0d6; font-size: 16px; letter-spacing: 0.1em; font-family: inherit; z-index: 10;
+    }
+    body.touch #fire-btn { display: block; }
+    body.touch #foot { display: none; }
+    @media (max-width: 720px) {
+        #side { width: 132px; top: 86px; padding: 8px; }
+        #side .side-tip { display: none; }
+        #level-list button { font-size: 12px; padding: 6px 7px; }
+        #hud { gap: 10px; padding: 8px 10px; }
+        #hud .hud-name { font-size: 14px; }
+        #dmg-bar { width: 100px; }
+    }
+</style>
+</head>
+<body>
+<div id="stage">
+    <canvas id="gl"></canvas>
+    <div id="vignette"></div>
+    <div id="crosshair"><i></i></div>
+
+    <header id="hud">
+        <div class="hud-name" id="hud-name">—</div>
+        <div class="hud-item">炮弹<span id="ammo"></span></div>
+        <div class="hud-item">破坏度
+            <span id="dmg-wrap">
+                <span id="dmg-bar"><span id="dmg-fill"></span><span id="dmg-mark"></span></span>
+                <span id="dmg-txt">0%</span>
+            </span>
+        </div>
+        <div class="hud-item" id="hud-target">目标 —</div>
+    </header>
+
+    <aside id="side">
+        <div class="side-h">战役选择</div>
+        <div id="level-list"></div>
+        <div class="side-tip">
+            <b>W A S D</b> 移动<br>
+            <b>鼠标</b> 转动视角<br>
+            <b>左键</b> 发射炮弹<br>
+            <b>Shift</b> 加速 · <b>Esc</b> 暂停
+        </div>
+    </aside>
+
+    <div id="foot">点击画面锁定视角 · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移动 · 左键开火 · <kbd>Esc</kbd> 暂停</div>
+    <button id="fire-btn" type="button">开火</button>
+
+    <div id="overlay" class="show">
+        <div class="card">
+            <h2>第一人称拆楼</h2>
+            <div class="sub">抗战工事 · 物理拆解推演</div>
+            <p>你站在街头，面前是日军据守的工事与楼宇。用有限的炮弹，把建筑打塌。</p>
+            <div class="keys">
+                <b>W A S D</b> —— 在街道上走动<br>
+                <b>鼠标移动</b> —— 转动视角（点击画面锁定鼠标）<br>
+                <b>鼠标左键</b> —— 朝准星方向发射炮弹<br>
+                <b>Shift</b> —— 加速走 · <b>Esc</b> —— 松开鼠标暂停
+            </div>
+            <button class="btn" id="btn-start" type="button">点击开始推演</button>
+        </div>
+    </div>
+
+    <div id="result">
+        <div class="card">
+            <div class="res-title" id="res-title">—</div>
+            <div class="res-stat" id="res-stat">—</div>
+            <p class="fact" id="res-history">—</p>
+            <p id="res-brief">—</p>
+            <div style="margin-top:14px;">
+                <button class="btn ghost" id="btn-retry" type="button">重新挑战</button>
+                <button class="btn ghost" id="btn-next" type="button">下一战役</button>
+                <a class="btn" id="res-link" href="#" target="_blank" rel="noopener">查看原章节 →</a>
+            </div>
+        </div>
+    </div>
+
+    <div class="loading" id="loading">正在搭建战场…</div>
+</div>
+
+<script type="importmap">
+{
+    "imports": {
+        "three": "./vendor/three.module.js",
+        "cannon-es": "./vendor/cannon-es.js"
+    }
+}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import * as CANNON from 'cannon-es';
+
+// ===================== PHYS3D-CORE-BEGIN =====================
+// 物理与关卡核心：不依赖 DOM / Three.js，可在 node 中无头测试
+
+const P3_MATS = {
+    brick:    { mass: 6,    hex: 0x9c4a3a },
+    stone:    { mass: 12,   hex: 0x8a8f96 },
+    wood:     { mass: 2.5,  hex: 0x8a6a42 },
+    concrete: { mass: 16,   hex: 0x777b80 },
+    sand:     { mass: 4,    hex: 0xb7a06a },
+    crate:    { mass: 3,    hex: 0x9a7b4f }
+};
+const P3_GAP = 0.015;
+const P3_BW = 1.1;      // 砖块宽
+const P3_BH = 0.5;      // 砖块高
+const P3_BT = 0.5;      // 砖块厚
+const P3_BLAST_R = 4.8; // 爆炸半径
+const P3_BLAST_P = 9.5; // 爆炸冲量系数
+const P3_SHELL_SPEED = 30;
+
+function p3Push(specs, mat, x, y, z, w, h, d) {
+    specs.push({ mat: mat, x: x, y: y, z: z, w: w, h: h, d: d });
+}
+
+// 四面墙的楼体：cx,cz 中心；colsX 宽（块），colsZ 深（块），rows 高（层）
+function p3Walls(specs, mat, cx, cz, colsX, colsZ, rows, baseY) {
+    baseY = baseY || 0;
+    const gap = P3_GAP, bw = P3_BW, bh = P3_BH;
+    for (let r = 0; r < rows; r++) {
+        const y = baseY + bh / 2 + r * bh + 0.005;
+        const zf = cz + colsZ * bw / 2, zb = cz - colsZ * bw / 2;
+        for (let c = 0; c < colsX; c++) {
+            const x = cx - (colsX - 1) * bw / 2 + c * bw;
+            p3Push(specs, mat, x, y, zf, bw - gap, bh - gap, P3_BT);
+            p3Push(specs, mat, x, y, zb, bw - gap, bh - gap, P3_BT);
+        }
+        const xl = cx - colsX * bw / 2, xr = cx + colsX * bw / 2;
+        for (let c = 1; c < colsZ - 1; c++) {
+            const z = cz - (colsZ - 1) * bw / 2 + c * bw;
+            p3Push(specs, mat, xl, y, z, P3_BT, bh - gap, bw - gap);
+            p3Push(specs, mat, xr, y, z, P3_BT, bh - gap, bw - gap);
+        }
+    }
+}
+
+// 单面墙（城墙等）
+function p3Wall(specs, mat, cx, baseY, cz, cols, rows, thick) {
+    const gap = P3_GAP, bw = P3_BW, bh = P3_BH;
+    thick = thick || 1.0;
+    for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+            p3Push(specs, mat, cx - (cols - 1) * bw / 2 + c * bw, baseY + bh / 2 + r * bh + 0.005, cz, bw - gap, bh - gap, thick);
+        }
+    }
+}
+
+// 堆叠（货箱 / 沙袋 / 桥墩）
+function p3Stack(specs, mat, cx, baseY, cz, colsX, colsZ, layers) {
+    const bw = 1.05, bh = 0.62, bd = 0.85, gap = 0.02;
+    for (let l = 0; l < layers; l++) {
+        for (let x = 0; x < colsX; x++) {
+            for (let z = 0; z < colsZ; z++) {
+                p3Push(specs, mat,
+                    cx - (colsX - 1) * bw / 2 + x * bw,
+                    baseY + bh / 2 + l * bh + 0.005,
+                    cz - (colsZ - 1) * bd / 2 + z * bd,
+                    bw - gap, bh - gap, bd - gap);
+            }
+        }
+    }
+}
+
+// 沿墙顶压一圈檐口砖（比整块顶板稳，且更接近砖木出檐）
+function p3Cap(specs, mat, cx, baseY, cz, colsX, colsZ) {
+    const gap = P3_GAP, bw = P3_BW, bh = P3_BH;
+    const y = baseY + bh / 2 + 0.005;
+    const zf = cz + colsZ * bw / 2, zb = cz - colsZ * bw / 2;
+    for (let c = 0; c < colsX; c++) {
+        const x = cx - (colsX - 1) * bw / 2 + c * bw;
+        p3Push(specs, mat, x, y, zf, bw - gap, bh - gap, P3_BT);
+        p3Push(specs, mat, x, y, zb, bw - gap, bh - gap, P3_BT);
+    }
+    const xl = cx - colsX * bw / 2, xr = cx + colsX * bw / 2;
+    for (let c = 1; c < colsZ - 1; c++) {
+        const z = cz - (colsZ - 1) * bw / 2 + c * bw;
+        p3Push(specs, mat, xl, y, z, P3_BT, bh - gap, bw - gap);
+        p3Push(specs, mat, xr, y, z, P3_BT, bh - gap, bw - gap);
+    }
+}
+
+const CAMPAIGNS = {
+    pingxing: {
+        name: '平型关大捷', date: '1937.9.25', link: 'ch04.html#tl-34',
+        brief: '八路军第115师在乔沟谷道两侧山地设伏，伏击日军第5师团辎重车队。',
+        history: '八路军在平型关东北公路两侧设伏，歼敌1000余人，击毁汽车百余辆，取得全国抗战以来第一个大胜仗。',
+        ammo: 3, target: 45,
+        spawn: { x: 0, z: 14, yaw: 0 },
+        build: function (s) {
+            p3Stack(s, 'crate', -3.4, 0, 0, 4, 3, 3);      // 辎重货箱堆
+            p3Walls(s, 'stone', 3.4, -1, 4, 3, 6);           // 石砌哨所
+            p3Cap(s, 'wood', 3.4, 3.0, -1, 4, 3);            // 木檐
+        }
+    },
+    taierzhuang: {
+        name: '台儿庄大捷', date: '1938.3.16—4.7', link: 'ch01.html#battle-taierzhuang',
+        brief: '台儿庄城内巷战反复拉锯，守军依托城寨房屋死守，外围部队侧击合围。',
+        history: '中国军队在台儿庄与日军展开巷战，激战月余，歼敌1万余人，取得正面战场的重大胜利。',
+        ammo: 3, target: 55,
+        spawn: { x: 0, z: 14, yaw: 0 },
+        build: function (s) {
+            p3Walls(s, 'brick', -2.6, 0, 5, 4, 6);           // 民居一
+            p3Cap(s, 'wood', -2.6, 3.0, 0, 5, 4);
+            p3Walls(s, 'brick', 3.6, -1, 4, 3, 5);           // 民居二
+            p3Cap(s, 'wood', 3.6, 2.5, -1, 4, 3);
+            p3Stack(s, 'sand', -2.6, 0, 4.0, 4, 1, 1);       // 街口沙袋
+        }
+    },
+    songhu: {
+        name: '淞沪会战', date: '1937.8.13—11.12', link: 'ch01.html#battle-songhu',
+        brief: '淞沪市区街巷纵横，中国军队凭阵地工事抵抗日军海空火力与战车强攻。',
+        history: '中国军队血战三个月，11月12日上海失陷，但粉碎了日军“三个月灭亡中国”的狂妄企图。',
+        ammo: 4, target: 55,
+        spawn: { x: 0, z: 14, yaw: 0 },
+        build: function (s) {
+            p3Walls(s, 'brick', -2.4, 0, 6, 4, 8);           // 砖楼一
+            p3Walls(s, 'brick', 4.4, -2, 4, 3, 5);           // 砖楼二
+            p3Stack(s, 'sand', 0.8, 0, 3.8, 5, 1, 1);        // 街垒沙袋
+        }
+    },
+    nanjing: {
+        name: '南京保卫战', date: '1937.12.1—12.13', link: 'ch01.html#battle-nanjing',
+        brief: '南京城墙为屏障，中国守军依托城防工事抵抗日军进攻。',
+        history: '12月13日南京沦陷，日军随即展开长达六周的大屠杀，30余万同胞遇难。',
+        ammo: 3, target: 55,
+        spawn: { x: 0, z: 15, yaw: 0 },
+        build: function (s) {
+            p3Wall(s, 'stone', 0, 0, 0, 12, 6, 1.0);         // 石城墙
+            p3Wall(s, 'brick', 0, 3.0, 0, 5, 4, 1.2);        // 城楼
+            p3Wall(s, 'brick', 0, 5.0, 0, 6, 1, 1.6);        // 城楼檐口
+        }
+    },
+    wuhan: {
+        name: '武汉会战', date: '1938.6.12—10.25', link: 'ch01.html#battle-wuhan',
+        brief: '战场沿长江两岸展开，中国军队节节抵抗，逐次消耗日军有生力量。',
+        history: '武汉会战历时四个半月，毙伤日军万人以上，10月25日武汉失守；抗战由此进入相持阶段。',
+        ammo: 3, target: 50,
+        spawn: { x: 0, z: 14, yaw: 0 },
+        build: function (s) {
+            p3Walls(s, 'concrete', 0, 0, 6, 4, 4);           // 混凝土碉堡
+            p3Stack(s, 'sand', -3.4, 0, 3.0, 4, 1, 1);       // 侧翼沙袋
+            p3Stack(s, 'sand', 3.4, 0, 3.0, 4, 1, 1);
+        }
+    },
+    baituan: {
+        name: '百团大战', date: '1940.8.20—1941.1', link: 'ch01.html#battle-baituan',
+        brief: '八路军在正太铁路沿线发起破袭战：拆铁路、炸桥梁、拔据点。',
+        history: '百团大战打击了日军“囚笼政策”，振奋了全国抗战信心；具体战果与伤亡统计各家说法不一。',
+        ammo: 3, target: 55,
+        spawn: { x: 0, z: 14, yaw: 0 },
+        build: function (s) {
+            p3Stack(s, 'stone', -2.4, 0, 0, 2, 2, 5);       // 铁路桥墩
+            p3Stack(s, 'stone', 2.4, 0, 0, 2, 2, 5);
+            for (let i = 0; i < 7; i++) {                    // 桥面
+                p3Push(s, 'wood', -3.3 + i * 1.1, 3.36, 0, 1.05, 0.3, 1.9);
+            }
+            p3Walls(s, 'brick', 5.6, -1, 3, 3, 4);           // 桥头炮楼
+        }
+    }
+};
+
+function createWorld(key) {
+    const camp = CAMPAIGNS[key];
+    const world = new CANNON.World({ gravity: new CANNON.Vec3(0, -9.82, 0) });
+    world.allowSleep = true;
+    world.solver.iterations = 12;
+    world.solver.tolerance = 0.002;
+    world.broadphase = new CANNON.SAPBroadphase(world);
+
+    const mBlock = new CANNON.Material('block');
+    const mGround = new CANNON.Material('ground');
+    world.addContactMaterial(new CANNON.ContactMaterial(mBlock, mGround, { friction: 0.7, restitution: 0.02 }));
+    world.addContactMaterial(new CANNON.ContactMaterial(mBlock, mBlock, { friction: 0.65, restitution: 0.02 }));
+    const groundBody = new CANNON.Body({ mass: 0, shape: new CANNON.Plane(), material: mGround });
+    groundBody.quaternion.setFromEuler(-Math.PI / 2, 0, 0);
+    world.addBody(groundBody);
+
+    const specs = [];
+    camp.build(specs);
+    const bodies = specs.map(function (sp) {
+        const meta = P3_MATS[sp.mat];
+        const body = new CANNON.Body({
+            mass: meta.mass,
+            shape: new CANNON.Box(new CANNON.Vec3(sp.w / 2, sp.h / 2, sp.d / 2)),
+            position: new CANNON.Vec3(sp.x, sp.y, sp.z),
+            material: mBlock,
+            linearDamping: 0.02,
+            angularDamping: 0.06,
+            sleepSpeedLimit: 0.15,
+            sleepTimeLimit: 0.5
+        });
+        body.__sp = sp;
+        world.addBody(body);
+        return body;
+    });
+
+    // 预热沉降：让建筑自然落稳，再记录基准位姿
+    for (let i = 0; i < 120; i++) world.step(1 / 60);
+    bodies.forEach(function (b) {
+        b.__sx = b.position.x; b.__sy = b.position.y; b.__sz = b.position.z;
+        b.__sq = b.quaternion.clone();
+    });
+
+    return { key: key, world: world, bodies: bodies, specs: specs };
+}
+
+function stepWorld(w, dt) {
+    w.world.step(1 / 60, dt, 2);
+}
+
+function blastWorld(w, x, y, z, R, power) {
+    let hit = 0;
+    for (let i = 0; i < w.bodies.length; i++) {
+        const b = w.bodies[i];
+        const dx = b.position.x - x, dy = b.position.y - y, dz = b.position.z - z;
+        const d = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1;
+        if (d > R) continue;
+        b.wakeUp();
+        const f = 1 - d / R;
+        const k = power * f * b.mass;
+        b.applyImpulse(new CANNON.Vec3(dx / d * k, (dy / d + 0.35) * k, dz / d * k), new CANNON.Vec3(0, 0, 0));
+        hit++;
+    }
+    return hit;
+}
+
+function damagePct(w) {
+    let n = 0;
+    for (let i = 0; i < w.bodies.length; i++) {
+        const b = w.bodies[i];
+        const d = Math.hypot(b.position.x - b.__sx, b.position.y - b.__sy, b.position.z - b.__sz);
+        const q = b.quaternion, q0 = b.__sq;
+        const dot = Math.min(1, Math.abs(q.x * q0.x + q.y * q0.y + q.z * q0.z + q.w * q0.w));
+        const ang = 2 * Math.acos(dot);
+        if (d > 0.35 || ang > 0.2) n++;
+    }
+    return n / (w.bodies.length || 1);
+}
+// ===================== PHYS3D-CORE-END =====================
+
+// ===================== 渲染 =====================
+const canvas = document.getElementById('gl');
+const renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+const SKY = 0x2b2521;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(SKY);
+scene.fog = new THREE.Fog(SKY, 36, 100);
+
+const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.08, 260);
+camera.rotation.order = 'YXZ';
+
+// 光照
+const hemi = new THREE.HemisphereLight(0xbcc8d8, 0x3b2c20, 0.8);
+scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xffdcb0, 2.0);
+sun.position.set(-16, 26, 16);
+sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024);
+sun.shadow.camera.left = -24; sun.shadow.camera.right = 24;
+sun.shadow.camera.top = 24; sun.shadow.camera.bottom = -24;
+sun.shadow.camera.near = 1; sun.shadow.camera.far = 90;
+sun.shadow.bias = -0.0008;
+scene.add(sun);
+
+// 地面与远景
+(function buildEnv() {
+    const ground = new THREE.Mesh(
+        new THREE.PlaneGeometry(320, 320),
+        new THREE.MeshStandardMaterial({ color: 0x4b4136, roughness: 1 })
+    );
+    ground.rotation.x = -Math.PI / 2;
+    ground.receiveShadow = true;
+    scene.add(ground);
+
+    // 路面（一条深色街道）
+    const road = new THREE.Mesh(
+        new THREE.PlaneGeometry(9, 26),
+        new THREE.MeshStandardMaterial({ color: 0x3a342e, roughness: 1 })
+    );
+    road.rotation.x = -Math.PI / 2;
+    road.position.set(0, 0.01, 9);
+    road.receiveShadow = true;
+    scene.add(road);
+
+    // 远景山影 / 残垣
+    const farMat = new THREE.MeshStandardMaterial({ color: 0x2f2823, roughness: 1 });
+    for (let i = 0; i < 11; i++) {
+        const h = 7 + (i * 37 % 11);
+        const hill = new THREE.Mesh(new THREE.ConeGeometry(9 + (i * 13 % 7), h, 6), farMat);
+        hill.position.set(-58 + i * 12, h / 2 - 0.3, -48 - (i % 3) * 10);
+        scene.add(hill);
+    }
+    // 两侧低矮断墙，增加纵深感
+    const wallMat = new THREE.MeshStandardMaterial({ color: 0x3c342c, roughness: 1 });
+    for (let i = 0; i < 10; i++) {
+        const side = i % 2 ? 1 : -1;
+        const b = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.4 + (i % 3) * 0.5, 2.2), wallMat);
+        b.position.set(side * (9 + (i % 4) * 0.6), b.geometry.parameters.height / 2, 12 - i * 3.4);
+        b.castShadow = true; b.receiveShadow = true;
+        scene.add(b);
+    }
+})();
+
+// 砖块材质/几何缓存
+const geoCache = {};
+function getBoxGeo(w, h, d) {
+    const k = w.toFixed(3) + '|' + h.toFixed(3) + '|' + d.toFixed(3);
+    if (!geoCache[k]) geoCache[k] = new THREE.BoxGeometry(w, h, d);
+    return geoCache[k];
+}
+const matCache = {};
+function getBlockMat(hex) {
+    if (!matCache[hex]) matCache[hex] = new THREE.MeshStandardMaterial({ color: hex, roughness: 0.92, metalness: 0.02 });
+    return matCache[hex];
+}
+
+// 炮弹
+const shellMesh = new THREE.Mesh(
+    new THREE.SphereGeometry(0.16, 10, 8),
+    new THREE.MeshBasicMaterial({ color: 0xffc04d })
+);
+shellMesh.visible = false;
+scene.add(shellMesh);
+
+// ===================== 状态 =====================
+const player = { x: 0, y: 1.7, z: 14, yaw: 0, pitch: 0 };
+const keys = {};
+let locked = false;
+let shake = 0;
+let state = null;
+let shell = null;
+const fx = [];
+
+const $ = function (id) { return document.getElementById(id); };
+const overlay = $('overlay'), resultEl = $('result'), loadingEl = $('loading');
+
+// 关卡列表
+(function buildList() {
+    const box = $('level-list');
+    const order = ['pingxing', 'taierzhuang', 'songhu', 'nanjing', 'wuhan', 'baituan'];
+    order.forEach(function (key) {
+        const c = CAMPAIGNS[key];
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.dataset.key = key;
+        b.innerHTML = c.name + '<small>' + c.date + ' · 目标 ' + c.target + '%</small>';
+        b.addEventListener('click', function (e) {
+            e.stopPropagation();
+            if (state && state.key === key && !state.ended) return;
+            loadLevel(key, true);
+        });
+        box.appendChild(b);
+    });
+})();
+
+function updateHud() {
+    if (!state) return;
+    const c = state.camp;
+    $('hud-name').innerHTML = c.name + '<small>' + c.date + '</small>';
+    let dots = '';
+    for (let i = 0; i < c.ammo; i++) dots += i < state.ammo ? '<b></b>' : '<b class="used"></b>';
+    $('ammo').innerHTML = dots;
+    $('hud-target').textContent = '目标 ' + c.target + '%';
+    $('dmg-mark').style.left = c.target + '%';
+    updateBar();
+    const btns = document.querySelectorAll('#level-list button');
+    [].forEach.call(btns, function (b) { b.classList.toggle('on', b.dataset.key === state.key); });
+}
+function updateBar() {
+    if (!state) return;
+    const pct = Math.round((state.pct || 0) * 100);
+    $('dmg-fill').style.width = Math.min(100, pct) + '%';
+    $('dmg-txt').textContent = pct + '%';
+}
+
+function loadLevel(key, askStart) {
+    loadingEl.classList.add('show');
+    resultEl.classList.remove('show');
+    setTimeout(function () {
+        // 清理旧场景
+        if (state) {
+            state.meshes.forEach(function (m) { scene.remove(m); });
+            state.world.bodies.forEach(function (b) { state.world.world.removeBody(b); });
+        }
+        for (let i = fx.length - 1; i >= 0; i--) {
+            scene.remove(fx[i].mesh);
+            fx[i].mesh.geometry.dispose();
+            fx[i].mat.dispose();
+        }
+        fx.length = 0;
+        shell = null; shellMesh.visible = false;
+
+        const w = createWorld(key);
+        const meshes = w.bodies.map(function (b, i) {
+            const sp = w.specs[i];
+            const m = new THREE.Mesh(getBoxGeo(sp.w, sp.h, sp.d), getBlockMat(P3_MATS[sp.mat].hex));
+            m.castShadow = true;
+            m.receiveShadow = true;
+            m.position.set(b.position.x, b.position.y, b.position.z);
+            m.quaternion.set(b.quaternion.x, b.quaternion.y, b.quaternion.z, b.quaternion.w);
+            scene.add(m);
+            return m;
+        });
+        const camp = CAMPAIGNS[key];
+        state = {
+            key: key, world: w, meshes: meshes, camp: camp,
+            ammo: camp.ammo, target: camp.target, pct: 0,
+            ended: false, awaitingEval: false, lastShot: 0
+        };
+        player.x = camp.spawn.x; player.z = camp.spawn.z; player.yaw = camp.spawn.yaw || 0; player.pitch = 0;
+        shake = 0;
+        updateHud();
+        loadingEl.classList.remove('show');
+        if (askStart) showOverlay('start');
+    }, 30);
+}
+
+// ===================== 遮罩层 =====================
+function showOverlay(mode) {
+    overlay.classList.add('show');
+    resultEl.classList.remove('show');
+    if (document.pointerLockElement) document.exitPointerLock();
+}
+function hideOverlay() {
+    overlay.classList.remove('show');
+    resultEl.classList.remove('show');
+}
+$('btn-start').addEventListener('click', function (e) {
+    e.stopPropagation();
+    hideOverlay();
+    canvas.requestPointerLock();
+});
+
+// ===================== 输入 =====================
+document.addEventListener('pointerlockchange', function () {
+    locked = document.pointerLockElement === canvas;
+    if (!locked && state && !state.ended && !resultEl.classList.contains('show')) overlay.classList.add('show');
+});
+document.addEventListener('mousemove', function (e) {
+    if (!locked) return;
+    player.yaw -= e.movementX * 0.0022;
+    player.pitch -= e.movementY * 0.0022;
+    const lim = Math.PI / 2 - 0.08;
+    player.pitch = Math.max(-lim, Math.min(lim, player.pitch));
+});
+document.addEventListener('mousedown', function (e) {
+    if (locked && e.button === 0) fire();
+});
+document.addEventListener('keydown', function (e) { keys[e.code] = true; });
+document.addEventListener('keyup', function (e) { keys[e.code] = false; });
+window.addEventListener('blur', function () { for (const k in keys) keys[k] = false; });
+
+// 触摸端降级：拖动转视角 + 开火按钮
+if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) {
+    document.body.classList.add('touch');
+    let lastT = null;
+    canvas.addEventListener('touchstart', function (e) {
+        lastT = e.touches[0];
+        hideOverlay();
+    }, { passive: true });
+    canvas.addEventListener('touchmove', function (e) {
+        if (!lastT) return;
+        const t = e.touches[0];
+        player.yaw -= (t.clientX - lastT.clientX) * 0.005;
+        player.pitch -= (t.clientY - lastT.clientY) * 0.005;
+        const lim = Math.PI / 2 - 0.08;
+        player.pitch = Math.max(-lim, Math.min(lim, player.pitch));
+        lastT = t;
+        e.preventDefault();
+    }, { passive: false });
+    canvas.addEventListener('touchend', function () { lastT = null; });
+    $('fire-btn').addEventListener('click', function (e) { e.stopPropagation(); fire(); });
+}
+
+// ===================== 开火 / 爆炸 =====================
+function fire() {
+    if (!state || state.ended || shell || state.ammo <= 0) return;
+    if (state.awaitingEval) return;
+    state.ammo--;
+    updateHud();
+    const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+    const origin = camera.position.clone().addScaledVector(dir, 0.7);
+    shell = { pos: origin, vel: dir.clone().multiplyScalar(P3_SHELL_SPEED), t: 0 };
+    shellMesh.position.copy(origin);
+    shellMesh.visible = true;
+    playCannonSound();
+}
+
+function updateShell(dt) {
+    if (!shell) return;
+    shell.vel.y -= 9.82 * dt;
+    shell.pos.addScaledVector(shell.vel, dt);
+    shell.t += dt;
+    shellMesh.position.copy(shell.pos);
+
+    if (shell.pos.y <= 0.18) {
+        doExplode(new THREE.Vector3(shell.pos.x, 0.15, shell.pos.z));
+        return;
+    }
+    const bs = state.world.bodies;
+    for (let i = 0; i < bs.length; i++) {
+        const b = bs[i];
+        const dx = b.position.x - shell.pos.x, dy = b.position.y - shell.pos.y, dz = b.position.z - shell.pos.z;
+        const r = 0.55 + Math.max(b.__sp.w, b.__sp.h, b.__sp.d) * 0.5;
+        if (dx * dx + dy * dy + dz * dz < r * r) {
+            doExplode(new THREE.Vector3(b.position.x, b.position.y, b.position.z));
+            return;
+        }
+    }
+    if (shell.t > 6) { shell = null; shellMesh.visible = false; }
+}
+
+function doExplode(p) {
+    shell = null;
+    shellMesh.visible = false;
+    blastWorld(state.world, p.x, p.y, p.z, P3_BLAST_R, P3_BLAST_P);
+    spawnBlast(p);
+    playBoom();
+    shake = 0.5;
+    state.lastShot = performance.now();
+    state.awaitingEval = true;
+}
+
+// 爆炸特效
+function spawnBlast(p) {
+    const flashMat = new THREE.MeshBasicMaterial({ color: 0xffb347, transparent: true, opacity: 0.95, depthWrite: false });
+    const flash = new THREE.Mesh(new THREE.SphereGeometry(0.8, 12, 10), flashMat);
+    flash.position.copy(p);
+    scene.add(flash);
+    fx.push({ type: 'flash', mesh: flash, mat: flashMat, t: 0, dur: 0.4 });
+
+    const N = 40;
+    const pos = new Float32Array(N * 3);
+    const vel = [];
+    for (let i = 0; i < N; i++) {
+        pos[i * 3] = p.x; pos[i * 3 + 1] = p.y; pos[i * 3 + 2] = p.z;
+        const a = Math.random() * Math.PI * 2;
+        const u = Math.random() * 2 - 1;
+        const rr = Math.sqrt(1 - u * u);
+        const s = 2.5 + Math.random() * 5.5;
+        vel.push(new THREE.Vector3(Math.cos(a) * rr * s, Math.abs(u) * s * 0.8 + 1.2, Math.sin(a) * rr * s));
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const m = new THREE.PointsMaterial({ color: 0x7a6852, size: 0.5, transparent: true, opacity: 0.9, depthWrite: false });
+    const pts = new THREE.Points(g, m);
+    scene.add(pts);
+    fx.push({ type: 'dust', mesh: pts, mat: m, vel: vel, t: 0, dur: 1.7 });
+}
+
+function updateFx(dt) {
+    for (let i = fx.length - 1; i >= 0; i--) {
+        const f = fx[i];
+        f.t += dt;
+        const k = f.t / f.dur;
+        if (f.type === 'flash') {
+            f.mesh.scale.setScalar(1 + k * (P3_BLAST_R * 0.85));
+            f.mat.opacity = Math.max(0, 0.95 * (1 - k) * (1 - k));
+        } else {
+            const arr = f.mesh.geometry.attributes.position.array;
+            for (let j = 0; j < f.vel.length; j++) {
+                const v = f.vel[j];
+                v.y -= 4.5 * dt;
+                v.multiplyScalar(0.985);
+                arr[j * 3] += v.x * dt;
+                arr[j * 3 + 1] += v.y * dt;
+                arr[j * 3 + 2] += v.z * dt;
+                if (arr[j * 3 + 1] < 0.05) arr[j * 3 + 1] = 0.05;
+            }
+            f.mesh.geometry.attributes.position.needsUpdate = true;
+            f.mat.opacity = Math.max(0, 0.9 * (1 - k));
+        }
+        if (f.t >= f.dur) {
+            scene.remove(f.mesh);
+            f.mesh.geometry.dispose();
+            f.mat.dispose();
+            fx.splice(i, 1);
+        }
+    }
+}
+
+// ===================== 结果 =====================
+function finish(win) {
+    if (state.ended) return;
+    state.ended = true;
+    const c = state.camp;
+    const pct = Math.round(damagePct(state.world) * 100);
+    state.pct = pct / 100;
+    updateBar();
+    if (document.pointerLockElement) document.exitPointerLock();
+
+    const t = $('res-title');
+    t.textContent = win ? '✓ 目标达成' : '✗ 未达目标';
+    t.className = 'res-title ' + (win ? 'win' : 'lose');
+    $('res-stat').textContent = '破坏度 ' + pct + '% / 目标 ' + c.target + '% · 剩余炮弹 ' + state.ammo + ' 发';
+    $('res-history').textContent = '史实对照：' + c.history;
+    $('res-brief').textContent = c.brief + '（推演≠史实，仅供理解战场态势）';
+    const link = $('res-link');
+    link.href = c.link;
+    const nextKeys = ['pingxing', 'taierzhuang', 'songhu', 'nanjing', 'wuhan', 'baituan'];
+    const idx = nextKeys.indexOf(state.key);
+    $('btn-next').style.display = idx < nextKeys.length - 1 ? 'inline-block' : 'none';
+    resultEl.classList.add('show');
+}
+$('btn-retry').addEventListener('click', function () { loadLevel(state.key, false); });
+$('btn-next').addEventListener('click', function () {
+    const nextKeys = ['pingxing', 'taierzhuang', 'songhu', 'nanjing', 'wuhan', 'baituan'];
+    const idx = nextKeys.indexOf(state.key);
+    if (idx < nextKeys.length - 1) loadLevel(nextKeys[idx + 1], false);
+});
+
+// ===================== 音效（WebAudio 合成，无外部文件） =====================
+let actx = null;
+function audioCtx() {
+    if (!actx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) actx = new AC();
+    }
+    return actx;
+}
+function playCannonSound() {
+    const ctx = audioCtx();
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(130, t);
+    o.frequency.exponentialRampToValueAtTime(42, t + 0.26);
+    g.gain.setValueAtTime(0.4, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
+    o.connect(g).connect(ctx.destination);
+    o.start(t); o.stop(t + 0.32);
+}
+function playBoom() {
+    const ctx = audioCtx();
+    if (!ctx) return;
+    const dur = 1.1;
+    const buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * dur), ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 2.2);
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const flt = ctx.createBiquadFilter();
+    flt.type = 'lowpass';
+    flt.frequency.setValueAtTime(900, ctx.currentTime);
+    flt.frequency.exponentialRampToValueAtTime(90, ctx.currentTime + dur);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.55, ctx.currentTime);
+    src.connect(flt).connect(g).connect(ctx.destination);
+    src.start();
+}
+
+// ===================== 主循环 =====================
+function updatePlayer(dt) {
+    const sp = (keys['ShiftLeft'] || keys['ShiftRight']) ? 7.5 : 4.2;
+    const f = (keys['KeyW'] ? 1 : 0) - (keys['KeyS'] ? 1 : 0);
+    const s = (keys['KeyD'] ? 1 : 0) - (keys['KeyA'] ? 1 : 0);
+    if (!f && !s) return;
+    const sy = Math.sin(player.yaw), cy = Math.cos(player.yaw);
+    const dx = (-sy * f) + (cy * s);
+    const dz = (-cy * f) + (-sy * s);
+    const len = Math.hypot(dx, dz) || 1;
+    player.x += dx / len * sp * dt;
+    player.z += dz / len * sp * dt;
+    player.x = Math.max(-16, Math.min(16, player.x));
+    player.z = Math.max(3.5, Math.min(19, player.z));
+}
+
+let last = performance.now();
+function loop(now) {
+    requestAnimationFrame(loop);
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+
+    if (state) {
+        stepWorld(state.world, dt);
+        const bs = state.world.bodies, ms = state.meshes;
+        for (let i = 0; i < bs.length; i++) {
+            const b = bs[i], m = ms[i];
+            m.position.set(b.position.x, b.position.y, b.position.z);
+            m.quaternion.set(b.quaternion.x, b.quaternion.y, b.quaternion.z, b.quaternion.w);
+        }
+        if (!state.ended) {
+            if (state.awaitingEval && now - state.lastShot > 2100) {
+                state.awaitingEval = false;
+                state.pct = damagePct(state.world);
+                updateBar();
+                if (state.pct * 100 >= state.target) finish(true);
+                else if (state.ammo <= 0) finish(false);
+            } else if (!state.awaitingEval) {
+                state.pct = damagePct(state.world);
+                updateBar();
+            }
+        }
+        updateShell(dt);
+    }
+
+    updateFx(dt);
+
+    const canMove = locked || document.body.classList.contains('touch');
+    if (canMove) updatePlayer(dt);
+
+    const sx = shake > 0 ? (Math.random() - 0.5) * shake : 0;
+    const sy2 = shake > 0 ? (Math.random() - 0.5) * shake : 0;
+    camera.position.set(player.x, player.y + sx * 0.6, player.z);
+    camera.rotation.set(player.pitch + sx * 0.12, player.yaw + sy2 * 0.06, sy2 * 0.1);
+    if (shake > 0) shake = Math.max(0, shake - dt * 1.8);
+
+    renderer.render(scene, camera);
+}
+
+window.addEventListener('resize', function () {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+// 启动：默认载入第一关
+loadLevel('pingxing', false);
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

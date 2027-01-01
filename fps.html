@@ -58,6 +58,7 @@
         background: linear-gradient(#f0c060, #b3781f); box-shadow: 0 0 4px rgba(0,0,0,0.7);
     }
     #ammo b.used { background: #3a332c; box-shadow: none; }
+    #ammo .inf { font-size: 21px; line-height: 14px; color: var(--gold-hi); text-shadow: 0 0 8px rgba(232,200,138,0.55); vertical-align: middle; }
     #dmg-wrap { display: inline-flex; align-items: center; gap: 8px; vertical-align: middle; }
     #dmg-bar {
         width: 150px; height: 8px; background: rgba(255,255,255,0.12);
@@ -174,7 +175,8 @@
             <b>W A S D</b> 移动<br>
             <b>鼠标</b> 转动视角<br>
             <b>左键</b> 发射炮弹<br>
-            <b>Shift</b> 加速 · <b>Esc</b> 暂停
+            <b>Shift</b> 加速 · <b>Esc</b> 暂停<br>
+            <b>R</b> 重开本关 · <b>弹药无限</b>
         </div>
     </aside>
 
@@ -185,12 +187,12 @@
         <div class="card">
             <h2>第一人称拆楼</h2>
             <div class="sub">抗战工事 · 物理拆解推演</div>
-            <p>你站在街头，面前是日军据守的工事与楼宇。用有限的炮弹，把建筑打塌。</p>
+            <p id="ov-brief">你站在街头，面前是日军据守的工事与楼宇。弹药无限，把建筑打塌。</p>
             <div class="keys">
                 <b>W A S D</b> —— 在街道上走动<br>
                 <b>鼠标移动</b> —— 转动视角（点击画面锁定鼠标）<br>
-                <b>鼠标左键</b> —— 朝准星方向发射炮弹<br>
-                <b>Shift</b> —— 加速走 · <b>Esc</b> —— 松开鼠标暂停
+                <b>鼠标左键</b> —— 朝准星方向发射炮弹（无限弹药）<br>
+                <b>Shift</b> —— 加速走 · <b>R</b> —— 重开本关 · <b>Esc</b> —— 暂停
             </div>
             <button class="btn" id="btn-start" type="button">点击开始推演</button>
         </div>
@@ -234,14 +236,17 @@ const P3_MATS = {
     wood:     { mass: 2.5,  hex: 0x8a6a42 },
     concrete: { mass: 16,   hex: 0x777b80 },
     sand:     { mass: 4,    hex: 0xb7a06a },
-    crate:    { mass: 3,    hex: 0x9a7b4f }
+    crate:    { mass: 3,    hex: 0x9a7b4f },
+    sihang:      { mass: 34, hex: 0x8b8a84 },   // 四行仓库西墙大板（贴整墙 atlas）
+    bigconcrete: { mass: 34, hex: 0x8b8a84 },   // 四行仓库其余墙板 / 楼板
+    roof:        { mass: 6,  hex: 0x3f3832 }
 };
 const P3_GAP = 0.015;
 const P3_BW = 1.1;      // 砖块宽
 const P3_BH = 0.5;      // 砖块高
 const P3_BT = 0.5;      // 砖块厚
 const P3_BLAST_R = 4.8; // 爆炸半径
-const P3_BLAST_P = 9.5; // 爆炸冲量系数
+const P3_BLAST_P = 12.5; // 爆炸冲量系数
 const P3_SHELL_SPEED = 30;
 
 function p3Push(specs, mat, x, y, z, w, h, d) {
@@ -314,24 +319,121 @@ function p3Cap(specs, mat, cx, baseY, cz, colsX, colsZ) {
     }
 }
 
+// ===== 大块墙板：四行仓库这类大体量钢筋混凝土建筑 =====
+// along:'x' 墙沿 x 铺开（位于 z=fixed）；along:'z' 墙沿 z 铺开（位于 x=fixed）
+// rowGap：每行之间留出的楼板缝；tag(sp, c, r, cols) 可挂渲染附加信息
+function p3SlabFace(specs, o) {
+    const gap = o.gap == null ? 0.03 : o.gap;
+    const bw = o.bw, bh = o.bh, thick = o.thick || 0.6;
+    const rowGap = o.rowGap || 0;
+    const cols = Math.max(1, Math.round(o.len / bw));
+    const cw = o.len / cols;
+    const rows = o.rows;
+    let n = 0;
+    for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+            const mat = o.matFn ? o.matFn(c, r, cols, rows) : o.mat;
+            if (!mat) continue;
+            const along = o.start + (c + 0.5) * cw;
+            const y = (o.baseY || 0) + r * (bh + rowGap) + bh / 2;
+            let x, z, w, d;
+            if (o.along === 'x') { x = along; z = o.fixed; w = cw - gap; d = thick; }
+            else { z = along; x = o.fixed; w = thick; d = cw - gap; }
+            const sp = { mat: mat, x: x, y: y, z: z, w: w, h: bh - gap, d: d };
+            if (o.tag) o.tag(sp, c, r, cols);
+            specs.push(sp);
+            n++;
+        }
+    }
+    return n;
+}
+
+// 四行仓库（1937年10月 苏州河北岸）
+// 西墙宽 66m × 高 22m（六层），东西进深 30m，钢筋混凝土无梁楼盖
+// 西墙逐块记录整墙图集 UV（u/v 为世界比例），渲染端据此 1:1 贴图
+function p3Sihang(specs) {
+    const X0 = 0, X1 = 30, Z0 = -33, Z1 = 33;
+    const H = 22, FLOORS = 6, TH = 0.6, SLAB = 0.3;
+    const F = H / FLOORS, WH = F - SLAB, PANEL = 3.3;
+
+    // 西墙（弹孔墙，朝西 -x）
+    p3SlabFace(specs, {
+        mat: 'sihang', along: 'z', fixed: X0, start: Z0, len: Z1 - Z0,
+        rows: FLOORS, bw: PANEL, bh: WH, rowGap: SLAB, thick: TH, baseY: 0,
+        tag: function (sp, c, r, cols) {
+            sp.uv = { u: c / cols, v: (r * F) / H, du: 1 / cols, dv: WH / H };
+        }
+    });
+    // 东墙
+    p3SlabFace(specs, {
+        mat: 'bigconcrete', along: 'z', fixed: X1, start: Z0, len: Z1 - Z0,
+        rows: FLOORS, bw: PANEL, bh: WH, rowGap: SLAB, thick: TH, baseY: 0
+    });
+    // 北墙 / 南墙（沿 x，长度扣掉东西墙厚）
+    p3SlabFace(specs, {
+        mat: 'bigconcrete', along: 'x', fixed: Z0, start: X0 + TH / 2, len: (X1 - X0) - TH,
+        rows: FLOORS, bw: PANEL, bh: WH, rowGap: SLAB, thick: TH, baseY: 0
+    });
+    p3SlabFace(specs, {
+        mat: 'bigconcrete', along: 'x', fixed: Z1, start: X0 + TH / 2, len: (X1 - X0) - TH,
+        rows: FLOORS, bw: PANEL, bh: WH, rowGap: SLAB, thick: TH, baseY: 0
+    });
+
+    // 六层楼板（每层 2×2 块大板，整幅覆到墙外皮，四角落在墙顶与中柱上）
+    const WX = (X1 - X0 + TH * 2) / 2, WZ = (Z1 - Z0 + TH * 2) / 2;
+    for (let f = 0; f < FLOORS; f++) {
+        for (let ix = 0; ix < 2; ix++) {
+            for (let iz = 0; iz < 2; iz++) {
+                p3Push(specs, 'bigconcrete',
+                    X0 - TH / 2 + WX * (ix + 0.5),
+                    f * F + WH + SLAB / 2,
+                    Z0 - TH / 2 + WZ * (iz + 0.5),
+                    WX - 0.05, SLAB, WZ - 0.05);
+            }
+        }
+    }
+
+    // 内部立柱（每层 x=15 中线上 3 根，托住楼板中缝四角）
+    for (let f = 0; f < FLOORS; f++) {
+        [-16.5, 0, 16.5].forEach(function (z) {
+            p3Push(specs, 'bigconcrete', 15, f * F + WH / 2, z, 0.9, WH - 0.04, 0.9);
+        });
+    }
+
+    // 屋顶机房 / 楼梯间
+    p3Push(specs, 'bigconcrete', 24, H + 1.4, -10, 5, 2.8, 7);
+    p3Push(specs, 'bigconcrete', 25, H + 1.2, 12, 4, 2.4, 6);
+
+    // 底层堆存的仓库货箱
+    p3Stack(specs, 'crate', 4.6, 0.0, -12, 3, 2, 2);
+    p3Stack(specs, 'crate', 4.6, 0.0, 14, 3, 2, 2);
+    p3Stack(specs, 'crate', 9, 0.0, 7, 3, 2, 2);
+}
+
 const CAMPAIGNS = {
     pingxing: {
         name: '平型关大捷', date: '1937.9.25', link: 'ch04.html#tl-34',
         brief: '八路军第115师在乔沟谷道两侧山地设伏，伏击日军第5师团辎重车队。',
         history: '八路军在平型关东北公路两侧设伏，歼敌1000余人，击毁汽车百余辆，取得全国抗战以来第一个大胜仗。',
-        ammo: 3, target: 45,
+        ammo: Infinity, target: 65,
         spawn: { x: 0, z: 14, yaw: 0 },
         build: function (s) {
             p3Stack(s, 'crate', -3.4, 0, 0, 4, 3, 3);      // 辎重货箱堆
             p3Walls(s, 'stone', 3.4, -1, 4, 3, 6);           // 石砌哨所
             p3Cap(s, 'wood', 3.4, 3.0, -1, 4, 3);            // 木檐
+            p3Walls(s, 'brick', -7.6, -3.2, 3, 3, 5);        // 谷道民居一
+            p3Cap(s, 'wood', -7.6, 2.5, -3.2, 3, 3);
+            p3Walls(s, 'brick', 8.6, 2.6, 3, 3, 4);          // 谷道民居二
+            p3Cap(s, 'wood', 8.6, 2.0, 2.6, 3, 3);
+            p3Walls(s, 'wood', -7.4, 3.4, 3, 2, 3);          // 路边木棚
+            p3Cap(s, 'wood', -7.4, 1.5, 3.4, 3, 2);
         }
     },
     taierzhuang: {
         name: '台儿庄大捷', date: '1938.3.16—4.7', link: 'ch01.html#battle-taierzhuang',
         brief: '台儿庄城内巷战反复拉锯，守军依托城寨房屋死守，外围部队侧击合围。',
         history: '中国军队在台儿庄与日军展开巷战，激战月余，歼敌1万余人，取得正面战场的重大胜利。',
-        ammo: 3, target: 55,
+        ammo: Infinity, target: 70,
         spawn: { x: 0, z: 14, yaw: 0 },
         build: function (s) {
             p3Walls(s, 'brick', -2.6, 0, 5, 4, 6);           // 民居一
@@ -339,49 +441,86 @@ const CAMPAIGNS = {
             p3Walls(s, 'brick', 3.6, -1, 4, 3, 5);           // 民居二
             p3Cap(s, 'wood', 3.6, 2.5, -1, 4, 3);
             p3Stack(s, 'sand', -2.6, 0, 4.0, 4, 1, 1);       // 街口沙袋
+            p3Walls(s, 'brick', 8.8, 2.4, 3, 3, 5);          // 民居三
+            p3Cap(s, 'wood', 8.8, 2.5, 2.4, 3, 3);
+            p3Walls(s, 'brick', -8.8, -2.8, 4, 3, 5);        // 民居四
+            p3Cap(s, 'wood', -8.8, 2.5, -2.8, 4, 3);
+            p3Walls(s, 'brick', 0.8, -6.2, 5, 3, 6);         // 街尾楼
+            p3Cap(s, 'wood', 0.8, 3.0, -6.2, 5, 3);
+            p3Walls(s, 'brick', -8.4, 2.0, 3, 3, 4);         // 街口矮楼
+            p3Cap(s, 'wood', -8.4, 2.0, 2.0, 3, 3);
+            p3Stack(s, 'sand', 3.6, 0, 5.4, 3, 1, 1);
         }
     },
     songhu: {
-        name: '淞沪会战', date: '1937.8.13—11.12', link: 'ch01.html#battle-songhu',
-        brief: '淞沪市区街巷纵横，中国军队凭阵地工事抵抗日军海空火力与战车强攻。',
-        history: '中国军队血战三个月，11月12日上海失陷，但粉碎了日军“三个月灭亡中国”的狂妄企图。',
-        ammo: 4, target: 55,
-        spawn: { x: 0, z: 14, yaw: 0 },
+        name: '四行仓库', date: '1937.10.27—10.30', link: 'ch01.html#battle-sihang',
+        side: '日军炮火视角',
+        brief: '1937年10月，淞沪会战尾声。日军从西、北两面，以平射炮、山炮、迫击炮和火攻轮番轰击苏州河北岸的四行仓库。',
+        history: '四行仓库是六层钢筋混凝土大楼，西墙宽约66米、高约22米。日军四天四夜十余次进攻均被守军击退，大楼主体始终未被攻陷；10月31日凌晨，守军奉命撤入公共租界。',
+        intro: '本关以日军炮火视角，重现四行仓库西墙承受的攻击——墙上累累弹痕，就是1937年10月留下的。',
+        ammo: Infinity, target: 35,
+        blastR: 8,
+        spawn: { x: -30, z: 0, yaw: -Math.PI / 2 },
+        bounds: { x0: -46, x1: -5, z0: -36, z1: 33 },
         build: function (s) {
-            p3Walls(s, 'brick', -2.4, 0, 6, 4, 8);           // 砖楼一
-            p3Walls(s, 'brick', 4.4, -2, 4, 3, 5);           // 砖楼二
-            p3Stack(s, 'sand', 0.8, 0, 3.8, 5, 1, 1);        // 街垒沙袋
+            p3Sihang(s);                                     // 四行仓库主体（西墙66m×22m）
+            p3Walls(s, 'brick', 8, -40.5, 5, 3, 6);          // 仓库北侧民居一
+            p3Cap(s, 'wood', 8, 3.0, -40.5, 5, 3);
+            p3Walls(s, 'brick', 26, -40.5, 4, 3, 5);         // 仓库北侧民居二
+            p3Cap(s, 'wood', 26, 2.5, -40.5, 4, 3);
+            p3Walls(s, 'brick', -33, -29, 4, 3, 5);          // 西侧街巷民居一
+            p3Cap(s, 'wood', -33, 2.5, -29, 4, 3);
+            p3Walls(s, 'brick', -33, 29, 3, 3, 4);           // 西侧街巷民居二
+            p3Cap(s, 'wood', -33, 2.0, 29, 3, 3);
+            p3Stack(s, 'sand', -26, 0, -9, 4, 1, 2);         // 日军街垒
+            p3Stack(s, 'sand', -26, 0, 9, 4, 1, 2);
         }
     },
     nanjing: {
         name: '南京保卫战', date: '1937.12.1—12.13', link: 'ch01.html#battle-nanjing',
         brief: '南京城墙为屏障，中国守军依托城防工事抵抗日军进攻。',
         history: '12月13日南京沦陷，日军随即展开长达六周的大屠杀，30余万同胞遇难。',
-        ammo: 3, target: 55,
+        ammo: Infinity, target: 65,
         spawn: { x: 0, z: 15, yaw: 0 },
         build: function (s) {
             p3Wall(s, 'stone', 0, 0, 0, 12, 6, 1.0);         // 石城墙
             p3Wall(s, 'brick', 0, 3.0, 0, 5, 4, 1.2);        // 城楼
             p3Wall(s, 'brick', 0, 5.0, 0, 6, 1, 1.6);        // 城楼檐口
+            p3Walls(s, 'brick', -8.0, 2.8, 4, 3, 4);         // 城墙下民居一
+            p3Cap(s, 'wood', -8.0, 2.0, 2.8, 4, 3);
+            p3Walls(s, 'brick', 8.2, 2.6, 4, 3, 4);          // 民居二
+            p3Cap(s, 'wood', 8.2, 2.0, 2.6, 4, 3);
+            p3Walls(s, 'brick', 9.0, -2.6, 3, 3, 5);         // 民居三
+            p3Cap(s, 'wood', 9.0, 2.5, -2.6, 3, 3);
+            p3Walls(s, 'brick', -8.6, -3.0, 3, 3, 4);        // 民居四
+            p3Cap(s, 'wood', -8.6, 2.0, -3.0, 3, 3);
+            p3Stack(s, 'sand', 0, 0, 2.8, 4, 1, 1);          // 城下沙袋
         }
     },
     wuhan: {
         name: '武汉会战', date: '1938.6.12—10.25', link: 'ch01.html#battle-wuhan',
         brief: '战场沿长江两岸展开，中国军队节节抵抗，逐次消耗日军有生力量。',
         history: '武汉会战历时四个半月，毙伤日军万人以上，10月25日武汉失守；抗战由此进入相持阶段。',
-        ammo: 3, target: 50,
+        ammo: Infinity, target: 70,
         spawn: { x: 0, z: 14, yaw: 0 },
         build: function (s) {
             p3Walls(s, 'concrete', 0, 0, 6, 4, 4);           // 混凝土碉堡
             p3Stack(s, 'sand', -3.4, 0, 3.0, 4, 1, 1);       // 侧翼沙袋
             p3Stack(s, 'sand', 3.4, 0, 3.0, 4, 1, 1);
+            p3Walls(s, 'brick', -7.6, 1.2, 4, 3, 5);         // 街区民居一
+            p3Cap(s, 'wood', -7.6, 2.5, 1.2, 4, 3);
+            p3Walls(s, 'brick', 7.8, 1.0, 4, 3, 5);          // 街区民居二
+            p3Cap(s, 'wood', 7.8, 2.5, 1.0, 4, 3);
+            p3Walls(s, 'brick', 0.4, -6.0, 5, 3, 4);         // 街尾仓库
+            p3Cap(s, 'wood', 0.4, 2.0, -6.0, 5, 3);
+            p3Walls(s, 'wood', -7.2, -3.4, 3, 2, 3);         // 木棚
         }
     },
     baituan: {
         name: '百团大战', date: '1940.8.20—1941.1', link: 'ch01.html#battle-baituan',
         brief: '八路军在正太铁路沿线发起破袭战：拆铁路、炸桥梁、拔据点。',
         history: '百团大战打击了日军“囚笼政策”，振奋了全国抗战信心；具体战果与伤亡统计各家说法不一。',
-        ammo: 3, target: 55,
+        ammo: Infinity, target: 70,
         spawn: { x: 0, z: 14, yaw: 0 },
         build: function (s) {
             p3Stack(s, 'stone', -2.4, 0, 0, 2, 2, 5);       // 铁路桥墩
@@ -390,6 +529,12 @@ const CAMPAIGNS = {
                 p3Push(s, 'wood', -3.3 + i * 1.1, 3.36, 0, 1.05, 0.3, 1.9);
             }
             p3Walls(s, 'brick', 5.6, -1, 3, 3, 4);           // 桥头炮楼
+            p3Walls(s, 'brick', -6.8, -2.6, 4, 3, 4);        // 站房一
+            p3Cap(s, 'wood', -6.8, 2.0, -2.6, 4, 3);
+            p3Walls(s, 'brick', -6.2, 2.8, 3, 3, 5);         // 站房二
+            p3Cap(s, 'wood', -6.2, 2.5, 2.8, 3, 3);
+            p3Walls(s, 'brick', 2.6, -5.4, 4, 3, 4);         // 铁路仓库
+            p3Cap(s, 'wood', 2.6, 2.0, -5.4, 4, 3);
         }
     }
 };
@@ -398,14 +543,14 @@ function createWorld(key) {
     const camp = CAMPAIGNS[key];
     const world = new CANNON.World({ gravity: new CANNON.Vec3(0, -9.82, 0) });
     world.allowSleep = true;
-    world.solver.iterations = 12;
+    world.solver.iterations = 8;
     world.solver.tolerance = 0.002;
     world.broadphase = new CANNON.SAPBroadphase(world);
 
     const mBlock = new CANNON.Material('block');
     const mGround = new CANNON.Material('ground');
-    world.addContactMaterial(new CANNON.ContactMaterial(mBlock, mGround, { friction: 0.7, restitution: 0.02 }));
-    world.addContactMaterial(new CANNON.ContactMaterial(mBlock, mBlock, { friction: 0.65, restitution: 0.02 }));
+    world.addContactMaterial(new CANNON.ContactMaterial(mBlock, mGround, { friction: 0.55, restitution: 0.02 }));
+    world.addContactMaterial(new CANNON.ContactMaterial(mBlock, mBlock, { friction: 0.38, restitution: 0.02 }));
     const groundBody = new CANNON.Body({ mass: 0, shape: new CANNON.Plane(), material: mGround });
     groundBody.quaternion.setFromEuler(-Math.PI / 2, 0, 0);
     world.addBody(groundBody);
@@ -419,10 +564,10 @@ function createWorld(key) {
             shape: new CANNON.Box(new CANNON.Vec3(sp.w / 2, sp.h / 2, sp.d / 2)),
             position: new CANNON.Vec3(sp.x, sp.y, sp.z),
             material: mBlock,
-            linearDamping: 0.02,
-            angularDamping: 0.06,
-            sleepSpeedLimit: 0.15,
-            sleepTimeLimit: 0.5
+            linearDamping: 0.03,
+            angularDamping: 0.09,
+            sleepSpeedLimit: 0.3,
+            sleepTimeLimit: 0.35
         });
         body.__sp = sp;
         world.addBody(body);
@@ -430,10 +575,12 @@ function createWorld(key) {
     });
 
     // 预热沉降：让建筑自然落稳，再记录基准位姿
-    for (let i = 0; i < 120; i++) world.step(1 / 60);
+    for (let i = 0; i < 80; i++) world.step(1 / 60);
     bodies.forEach(function (b) {
         b.__sx = b.position.x; b.__sy = b.position.y; b.__sz = b.position.z;
         b.__sq = b.quaternion.clone();
+        // 静置后强制休眠：大堆叠里总有几块微抖不止，醒着就会拖慢每一步求解
+        b.sleep();
     });
 
     return { key: key, world: world, bodies: bodies, specs: specs };
@@ -441,19 +588,49 @@ function createWorld(key) {
 
 function stepWorld(w, dt) {
     w.world.step(1 / 60, dt, 2);
+    for (let i = 0; i < w.bodies.length; i++) {
+        const b = w.bodies[i];
+        if (b.__noclip > 0) {
+            b.__noclip -= dt;
+            if (b.__noclip <= 0) { b.__noclip = 0; b.collisionResponse = true; }
+        }
+    }
 }
 
-function blastWorld(w, x, y, z, R, power) {
+function blastWorld(w, x, y, z, R, power, dirX, dirY, dirZ) {
     let hit = 0;
+    dirX = dirX || 0; dirY = dirY || 0; dirZ = dirZ || 0;
+    const hasDir = (dirX * dirX + dirY * dirY + dirZ * dirZ) > 0.0001;
     for (let i = 0; i < w.bodies.length; i++) {
         const b = w.bodies[i];
         const dx = b.position.x - x, dy = b.position.y - y, dz = b.position.z - z;
         const d = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1;
         if (d > R) continue;
         b.wakeUp();
+        // 命中块短暂关闭碰撞响应：让炮弹真正打穿洞口，而不是被相邻墙板把冲量传散
+        b.collisionResponse = false;
+        b.__noclip = 0.15;
         const f = 1 - d / R;
+        // 冲击方向：以弹道穿透方向为主 + 少量径向扩散
+        // （径向分量太大时，相邻墙板会把动量沿墙面传散，整面墙只轻微晃动而打不出洞）
+        let ux, uy, uz;
+        if (hasDir) {
+            ux = dirX + dx / d * 0.22;
+            uy = dirY + dy / d * 0.22 + 0.2;
+            uz = dirZ + dz / d * 0.22;
+        } else {
+            ux = dx / d; uy = dy / d + 0.35; uz = dz / d;
+        }
+        if (hasDir && uy < 0) uy *= 0.2;   // 别把块往地里砸
+        const ul = Math.sqrt(ux * ux + uy * uy + uz * uz) || 1;
+        ux /= ul; uy /= ul; uz /= ul;
         const k = power * f * b.mass;
-        b.applyImpulse(new CANNON.Vec3(dx / d * k, (dy / d + 0.35) * k, dz / d * k), new CANNON.Vec3(0, 0, 0));
+        b.applyImpulse(new CANNON.Vec3(ux * k, uy * k, uz * k), new CANNON.Vec3(0, 0, 0));
+        // 大块墙板会被相邻块与楼板摩擦卡死，仅靠冲量推不出洞：叠加一份直接初速
+        const v = power * 0.62 * f;
+        b.velocity.x += ux * v;
+        b.velocity.y += uy * v;
+        b.velocity.z += uz * v;
         hit++;
     }
     return hit;
@@ -467,7 +644,7 @@ function damagePct(w) {
         const q = b.quaternion, q0 = b.__sq;
         const dot = Math.min(1, Math.abs(q.x * q0.x + q.y * q0.y + q.z * q0.z + q.w * q0.w));
         const ang = 2 * Math.acos(dot);
-        if (d > 0.35 || ang > 0.2) n++;
+        if (d > 0.25 || ang > 0.15) n++;
     }
     return n / (w.bodies.length || 1);
 }
@@ -481,12 +658,12 @@ renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.08;
+renderer.toneMappingExposure = 1.14;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 
 const FOG_HEX = 0x7d6048;
 const scene = new THREE.Scene();
-scene.fog = new THREE.Fog(FOG_HEX, 42, 165);
+scene.fog = new THREE.Fog(FOG_HEX, 46, 185);
 
 const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.08, 260);
 camera.rotation.order = 'YXZ';
@@ -699,6 +876,213 @@ function drawRoad(c) {
     speck(g, W, H, 300, 0.6, 2.4, ['#2c2824', '#7d756a'], 0.3);
 }
 
+// ===== 四行仓库西墙整墙图集：66m × 22m（2304×768，1m ≈ 34.9px） =====
+// 参照 1937 年 10 月历史影像与今日西墙：青灰水泥、烟熏、剥落露红砖、
+// 8 个炮弹孔 + 430 个枪弹孔、上部白底黑字「四行信托部上海分部仓库」残字、底层大门
+function drawSihangAtlas(c) {
+    const g = c.getContext('2d'), W = c.width, H = c.height;
+    const S = W / 66;
+    const X = function (m) { return m * S; };
+    const Y = function (m) { return H - m * S; };
+
+    // 1. 青灰水泥基底
+    const base = g.createLinearGradient(0, 0, 0, H);
+    base.addColorStop(0.00, '#8b9092');
+    base.addColorStop(0.22, '#a9adac');
+    base.addColorStop(0.62, '#bcbfbb');
+    base.addColorStop(1.00, '#9da09d');
+    g.fillStyle = base; g.fillRect(0, 0, W, H);
+    for (let i = 0; i < 26000; i++) {
+        g.fillStyle = Math.random() < 0.5 ? 'rgba(70,74,76,0.15)' : 'rgba(214,216,212,0.13)';
+        const sz = 1 + Math.random() * 2.6;
+        g.fillRect(Math.random() * W, Math.random() * H, sz, sz);
+    }
+
+    // 2. 楼层线（每层 22/6 ≈ 3.67m）与板缝
+    for (let f = 1; f < 6; f++) {
+        const y = Y(f * 22 / 6);
+        g.fillStyle = 'rgba(38,38,36,0.42)'; g.fillRect(0, y - 2, W, 4);
+        g.fillStyle = 'rgba(205,202,192,0.22)'; g.fillRect(0, y + 2, W, 2);
+    }
+    for (let m = 3.3; m < 66; m += 3.3) {
+        g.fillStyle = 'rgba(38,38,36,0.05)'; g.fillRect(X(m) - 1, 0, 2, H);
+    }
+
+    // 3. 烟熏：日军焚烧仓库西侧房屋，浓烟把上墙面熏黑
+    const smoke = g.createLinearGradient(0, 0, 0, H * 0.72);
+    smoke.addColorStop(0, 'rgba(22,20,18,0.60)');
+    smoke.addColorStop(0.4, 'rgba(28,25,21,0.30)');
+    smoke.addColorStop(1, 'rgba(28,25,21,0)');
+    g.fillStyle = smoke; g.fillRect(0, 0, W, H * 0.72);
+    for (let i = 0; i < 70; i++) {
+        const x = Math.random() * W, w = 4 + Math.random() * 24, len = H * (0.12 + Math.random() * 0.5);
+        const gr = g.createLinearGradient(0, 0, 0, len);
+        gr.addColorStop(0, 'rgba(18,16,14,0.32)');
+        gr.addColorStop(1, 'rgba(18,16,14,0)');
+        g.fillStyle = gr; g.fillRect(x, 0, w, len);
+    }
+
+    // 不规则剥落轮廓（米坐标）
+    function blobPts(mx, my, rwm, rhm, jag, N) {
+        const cx = X(mx), cy = Y(my), rx = rwm * S, ry = rhm * S;
+        N = N || 18;
+        const pts = [];
+        for (let i = 0; i < N; i++) {
+            const a = i / N * Math.PI * 2;
+            const k = 1 + (Math.random() - 0.5) * (jag == null ? 0.5 : jag);
+            pts.push([cx + Math.cos(a) * rx * k, cy + Math.sin(a) * ry * k]);
+        }
+        return pts;
+    }
+    function tracePts(pts) {
+        g.beginPath();
+        g.moveTo(pts[0][0], pts[0][1]);
+        for (let i = 1; i < pts.length; i++) g.lineTo(pts[i][0], pts[i][1]);
+        g.closePath();
+    }
+
+    // 4. 剥落露出的红砖砌体
+    function brickFill(mx, my, rwm, rhm, jag) {
+        const pts = blobPts(mx, my, rwm, rhm, jag == null ? 0.45 : jag);
+        g.save();
+        tracePts(pts); g.clip();
+        const x0 = X(mx - rwm * 1.4), y0 = Y(my + rhm * 1.4);
+        const w0 = rwm * 2.8 * S, h0 = rhm * 2.8 * S;
+        g.fillStyle = '#5e342a'; g.fillRect(x0, y0, w0, h0);
+        const bw = 7.2, bh = 2.7;
+        for (let ry = y0, row = 0; ry < y0 + h0; ry += bh, row++) {
+            const off = (row % 2) * bw * 0.5;
+            for (let rx = x0 - off; rx < x0 + w0; rx += bw) {
+                const v = 84 + ((Math.random() * 40) | 0);
+                g.fillStyle = 'rgb(' + (v + 18) + ',' + ((v * 0.42) | 0) + ',' + ((v * 0.34) | 0) + ')';
+                g.fillRect(rx + 0.6, ry + 0.5, bw - 1.2, bh - 1.0);
+            }
+        }
+        g.restore();
+        tracePts(pts);
+        g.strokeStyle = 'rgba(26,22,18,0.6)'; g.lineWidth = 3; g.stroke();
+    }
+
+    // 主剥落区（墙面中下部一大片，露出内墙红砖框架） + 混凝土框架柱
+    brickFill(27.5, 8.4, 13.4, 4.3, 0.42);
+    g.save();
+    g.fillStyle = 'rgba(146,144,136,0.85)';
+    [17.6, 23.2, 28.8, 34.4, 39.8].forEach(function (cx) { g.fillRect(X(cx) - 0.28 * S, Y(12.9), 0.56 * S, 4.3 * S); });
+    [8.2, 11.0].forEach(function (cy) { g.fillRect(X(14.4), Y(cy) - 0.2 * S, 26.4 * S, 0.4 * S); });
+    g.restore();
+    // 斑驳小剥落
+    [[9.5, 6.2, 1.6, 1.1], [14.8, 15.8, 1.1, 0.8], [18.2, 3.4, 1.4, 1.0],
+     [22.6, 18.6, 1.0, 0.7], [33.4, 17.2, 1.3, 0.9], [41.2, 19.0, 1.2, 0.8],
+     [46.8, 7.6, 1.9, 1.2], [53.6, 14.2, 1.5, 1.0], [58.4, 6.4, 1.7, 1.1],
+     [62.2, 16.4, 1.1, 0.8], [37.4, 3.0, 1.6, 1.1], [49.2, 16.8, 1.0, 0.7]
+    ].forEach(function (b) { brickFill(b[0], b[1], b[2], b[3], 0.5); });
+
+    // 5. 8 个主要炮弹孔（位置参照 1937 年 10 月西墙影像）
+    function shellHole(mx, my, r) {
+        let pts = blobPts(mx, my, r * 1.32, r * 1.2, 0.55, 12);
+        tracePts(pts); g.fillStyle = 'rgba(206,204,196,0.55)'; g.fill();
+        pts = blobPts(mx, my, r, r * 0.9, 0.45, 12);
+        tracePts(pts); g.fillStyle = '#161412'; g.fill();
+        g.save(); tracePts(pts); g.clip();
+        g.fillStyle = 'rgba(100,48,36,0.85)';
+        for (let i = 0; i < 12; i++) {
+            g.fillRect(X(mx) + rnd(-r, r) * S, Y(my) + rnd(-r * 0.8, r * 0.8) * S, rnd(0.25, 0.55) * S, rnd(0.1, 0.2) * S);
+        }
+        g.restore();
+        const gr = g.createLinearGradient(0, Y(my), 0, Y(my) + r * 2.2 * S);
+        gr.addColorStop(0, 'rgba(16,14,12,0.5)');
+        gr.addColorStop(1, 'rgba(16,14,12,0)');
+        g.fillStyle = gr; g.fillRect(X(mx - r * 0.45), Y(my), r * 0.9 * S, r * 2.2 * S);
+    }
+    [[20.5, 15.6, 1.45], [25.8, 12.6, 1.05], [31.2, 15.4, 1.65], [36.0, 10.4, 0.95],
+     [40.4, 14.4, 1.30], [23.6, 9.0, 1.00], [45.2, 11.8, 0.85], [33.0, 5.6, 1.15]
+    ].forEach(function (h) { shellHole(h[0], h[1], h[2]); });
+
+    // 6. 430 个枪弹孔
+    for (let i = 0; i < 430; i++) {
+        const mx = 4.2 + Math.random() * 58.6;
+        const my = 0.9 + Math.random() * 20.2;
+        const px = X(mx), py = Y(my), rr = 0.55 + Math.random() * 1.6;
+        g.fillStyle = 'rgba(176,170,158,0.5)';
+        g.beginPath(); g.arc(px + 0.5, py + 0.5, rr + 0.8, 0, 6.283); g.fill();
+        g.fillStyle = 'rgba(20,18,16,0.86)';
+        g.beginPath(); g.arc(px, py, rr, 0, 6.283); g.fill();
+    }
+
+    // 7. 上部白底黑字「四行信托部上海分部仓库」
+    const chars = '四行信托部上海分部仓库';
+    const CW = 3.25, X0 = 10.6, TOP = 20.4, SZ = 2.85;
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    for (let i = 0; i < chars.length; i++) {
+        const bx = X0 + i * CW;
+        g.fillStyle = 'rgba(226,222,210,0.90)';
+        g.fillRect(X(bx + 0.16), Y(TOP), SZ * S, SZ * S);
+        g.fillStyle = 'rgba(140,136,126,0.28)';
+        for (let k = 0; k < 14; k++) g.fillRect(X(bx + 0.16) + Math.random() * SZ * S, Y(TOP) + Math.random() * SZ * S, rnd(4, 22), rnd(3, 12));
+        g.fillStyle = '#151311';
+        g.font = 'bold ' + Math.round(2.15 * S) + 'px "SimSun", "NSimSun", "STSong", "Noto Serif SC", serif';
+        g.fillText(chars[i], X(bx + 1.58), Y(TOP - SZ / 2) + 2);
+    }
+    // 8. 残字：托、分 已完全剥落；四、行、信、上 残缺不全
+    function smear(mx, my, rwm, rhm, col, alpha) {
+        g.save();
+        tracePts(blobPts(mx, my, rwm, rhm, 0.55, 12));
+        g.globalAlpha = alpha; g.fillStyle = col; g.fill();
+        g.restore();
+    }
+    const GC = '#7d7b74';
+    smear(21.93, 18.98, 1.72, 1.62, GC, 0.97);   // 托：不见
+    smear(34.93, 18.98, 1.72, 1.62, GC, 0.97);   // 分：不见
+    smear(0.00 + X0 + 1.58 + 0.55, 18.72, 1.05, 1.32, GC, 0.95);   // 四：右下残
+    smear(15.43 + 0.52, 18.95, 1.05, 1.5, GC, 0.95);               // 行：右半残
+    smear(18.68, 18.42, 1.35, 0.92, GC, 0.95);                     // 信：下部残
+    smear(28.43 + 0.42, 18.62, 0.98, 1.38, GC, 0.95);              // 上：右半残
+
+    // 9. 底层大门（西墙中部两樘）
+    [[25.4, 3.3], [36.2, 3.3]].forEach(function (d) {
+        const px = X(d[0]), py = Y(d[1]), w = 3.0 * S, h = d[1] * S;
+        g.fillStyle = '#14120f'; g.fillRect(px, py, w, h);
+        g.fillStyle = 'rgba(120,116,106,0.9)';
+        g.fillRect(px - 0.22 * S, py - 0.2 * S, 0.3 * S, h + 0.2 * S);
+        g.fillRect(px + w - 0.08 * S, py - 0.2 * S, 0.3 * S, h + 0.2 * S);
+        g.fillRect(px - 0.22 * S, py - 0.2 * S, w + 0.44 * S, 0.3 * S);
+        g.fillStyle = 'rgba(60,54,46,0.4)';
+        g.fillRect(px + 4, py + 8, w - 8, h * 0.35);
+    });
+
+    // 10. 顶部再熏一层统一色调 + 檐口线
+    const topSmoke = g.createLinearGradient(0, 0, 0, H * 0.5);
+    topSmoke.addColorStop(0, 'rgba(18,16,14,0.34)');
+    topSmoke.addColorStop(1, 'rgba(18,16,14,0)');
+    g.fillStyle = topSmoke; g.fillRect(0, 0, W, H * 0.5);
+    g.fillStyle = 'rgba(210,206,196,0.25)'; g.fillRect(0, 0, W, 5);
+    g.fillStyle = 'rgba(20,18,16,0.5)'; g.fillRect(0, 5, W, 4);
+}
+
+// 四行仓库其余墙板 / 楼板：青灰混凝土，带板缝、水渍、弹坑
+function drawBigConcrete(c) {
+    const g = c.getContext('2d'), W = c.width, H = c.height;
+    g.fillStyle = '#a3a8a9'; g.fillRect(0, 0, W, H);
+    speck(g, W, H, 2600, 0.6, 2.6, ['#868b8c', '#bcc1c0', '#93989a', '#74797a'], 0.3);
+    g.fillStyle = 'rgba(40,40,38,0.35)';
+    for (let y = 0; y < H; y += H / 2) g.fillRect(0, y, W, 3);
+    for (let x = 0; x < W; x += W / 2) g.fillRect(x, 0, 3, H);
+    for (let i = 0; i < 26; i++) {
+        g.globalAlpha = 0.10 + Math.random() * 0.12;
+        g.fillStyle = '#2e2f2c';
+        g.fillRect(Math.random() * W, 0, 3 + Math.random() * 16, 60 + Math.random() * (H - 80));
+    }
+    g.globalAlpha = 1;
+    for (let i = 0; i < 26; i++) {
+        const x = Math.random() * W, y = Math.random() * H, r = 1.5 + Math.random() * 4.5;
+        g.fillStyle = 'rgba(170,166,156,0.45)'; g.beginPath(); g.arc(x + 1, y + 1, r + 1.6, 0, 6.283); g.fill();
+        g.fillStyle = 'rgba(22,20,18,0.8)'; g.beginPath(); g.arc(x, y, r, 0, 6.283); g.fill();
+    }
+}
+
+// 西墙板侧面取图集里的纯水泥小区（x 0.3–2.8m, y 2.2–5.8m）
+const SI_PLAIN_UV = { u: 0.3 / 66, v: 2.2 / 22, du: 2.5 / 66, dv: 3.6 / 22 };
+
 // 远景剪影：山脊 + 残破楼群（上透明下实）
 function drawRidge(c) {
     const g = c.getContext('2d'), W = c.width, H = c.height;
@@ -764,7 +1148,9 @@ const blockCanvases = {
     wood: (function () { const c = cv(256, 128); drawWood(c); return c; })(),
     concrete: (function () { const c = cv(256, 256); drawConcrete(c); return c; })(),
     sand: (function () { const c = cv(256, 128); drawSand(c); return c; })(),
-    crate: (function () { const c = cv(512, 256); drawCrate(c); return c; })()
+    crate: (function () { const c = cv(512, 256); drawCrate(c); return c; })(),
+    sihang: (function () { const c = cv(2304, 768); drawSihangAtlas(c); return c; })(),
+    bigconcrete: (function () { const c = cv(512, 512); drawBigConcrete(c); return c; })()
 };
 
 // 环境动画（余烬）
@@ -783,6 +1169,86 @@ function updateEnv(dt) {
     e.pts.geometry.attributes.position.needsUpdate = true;
 }
 
+// 按关卡切换的场景装饰组（street = 通用街道，sihang = 四行仓库苏州河北岸）
+const envGroups = {};
+
+// 淞沪·四行仓库场景：苏州河北岸（西侧晋元广场石板地、南侧苏州河、对岸租界楼群、西侧被焚民居残墙）
+function buildSihangEnv() {
+    const grp = new THREE.Group();
+
+    // 西侧广场 / 光复路石板地
+    const pcv = cv(256, 512); drawRoad(pcv);
+    const plaza = new THREE.Mesh(
+        new THREE.PlaneGeometry(56, 96),
+        new THREE.MeshStandardMaterial({ map: tex(pcv, 6, 11), roughness: 0.94 })
+    );
+    plaza.rotation.x = -Math.PI / 2;
+    plaza.position.set(-24, 0.014, 0);
+    plaza.receiveShadow = true;
+    grp.add(plaza);
+
+    // 苏州河（仓库南侧）
+    const water = new THREE.Mesh(
+        new THREE.PlaneGeometry(320, 36),
+        new THREE.MeshStandardMaterial({ color: 0x1f2c31, roughness: 0.14, metalness: 0.45 })
+    );
+    water.rotation.x = -Math.PI / 2;
+    water.position.set(30, -0.35, 54);
+    grp.add(water);
+    // 北岸石砌河堤
+    const bank = new THREE.Mesh(
+        new THREE.BoxGeometry(320, 1.6, 1.2),
+        new THREE.MeshStandardMaterial({ map: tex(blockCanvases.stone, 12, 1), roughness: 0.95 })
+    );
+    bank.position.set(30, -0.2, 36.3);
+    bank.receiveShadow = true;
+    grp.add(bank);
+
+    // 对岸公共租界楼群剪影
+    const farMat = new THREE.MeshStandardMaterial({ color: 0x565d6a, roughness: 1 });
+    [[-34, 15, 9], [-12, 23, 10], [10, 17, 8], [32, 27, 12], [56, 20, 10], [82, 24, 11]].forEach(function (b) {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(b[2], b[1], 10), farMat);
+        m.position.set(b[0], b[1] / 2, 80);
+        grp.add(m);
+    });
+
+    // 西侧与北侧被焚毁的民居残墙（静态布景）
+    const ruinMat = new THREE.MeshStandardMaterial({ map: tex(blockCanvases.brick, 1, 1), roughness: 0.97, color: 0x6f5f54 });
+    [[-40, -18, 6, 2.6, 4], [-41, -6, 4, 1.8, 3], [-40, 14, 6, 3.0, 5], [-39, 26, 3, 2.2, 4],
+     [-12, -37, 5, 2.4, 4], [-42, 34, 5, 1.6, 3], [20, -37, 4, 1.8, 3]].forEach(function (b) {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(b[2], b[3], b[4]), ruinMat);
+        m.position.set(b[0], b[3] / 2, b[1]);
+        m.castShadow = true; m.receiveShadow = true;
+        grp.add(m);
+    });
+
+    // 电线杆
+    const poleMat = new THREE.MeshStandardMaterial({ color: 0x453626, roughness: 0.95 });
+    [[-36, -22], [-14, -30], [-37, -18], [-15, 22], [-38, 32]].forEach(function (p) {
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.13, 7.2, 8), poleMat);
+        pole.position.set(p[0], 3.6, p[1]);
+        pole.castShadow = true;
+        grp.add(pole);
+        const arm = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.09, 0.09), poleMat);
+        arm.position.set(p[0], 6.4, p[1]);
+        grp.add(arm);
+    });
+
+    // 广场瓦砾
+    const rubMat = new THREE.MeshStandardMaterial({ map: tex(blockCanvases.stone, 1, 1), roughness: 1 });
+    for (let i = 0; i < 18; i++) {
+        const s = 0.35 + Math.random() * 0.7;
+        const m = new THREE.Mesh(new THREE.BoxGeometry(s, s * 0.6, s * 0.8), rubMat);
+        m.position.set(-41 + Math.random() * 14, s * 0.25, -32 + Math.random() * 64);
+        m.rotation.set(Math.random(), Math.random() * 3, Math.random());
+        m.castShadow = true; m.receiveShadow = true;
+        grp.add(m);
+    }
+
+    scene.add(grp);
+    return grp;
+}
+
 // 地面与远景
 (function buildEnv() {
     // 地面（碎石泥地，重复铺开）
@@ -795,26 +1261,6 @@ function updateEnv(dt) {
     ground.receiveShadow = true;
     scene.add(ground);
 
-    // 街道（石板路）
-    const rcv = cv(256, 512); drawRoad(rcv);
-    const road = new THREE.Mesh(
-        new THREE.PlaneGeometry(9, 26),
-        new THREE.MeshStandardMaterial({ map: tex(rcv, 2, 2), roughness: 0.96 })
-    );
-    road.rotation.x = -Math.PI / 2;
-    road.position.set(0, 0.012, 9);
-    road.receiveShadow = true;
-    scene.add(road);
-
-    // 路缘石
-    const curbMat = new THREE.MeshStandardMaterial({ color: 0x6a6258, roughness: 0.95 });
-    [-4.7, 4.7].forEach(function (x) {
-        const curb = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.16, 26), curbMat);
-        curb.position.set(x, 0.08, 9);
-        curb.castShadow = true; curb.receiveShadow = true;
-        scene.add(curb);
-    });
-
     // 远景剪影围幕（山脊 + 残楼）
     const rg = cv(1024, 256); drawRidge(rg);
     const ridge = new THREE.Mesh(
@@ -823,32 +1269,6 @@ function updateEnv(dt) {
     );
     ridge.position.y = 16;
     scene.add(ridge);
-
-    // 两侧废墟残墙（贴砖纹理）
-    const ruinMat = new THREE.MeshStandardMaterial({ map: tex(blockCanvases.brick, 1, 1), roughness: 0.96 });
-    for (let i = 0; i < 10; i++) {
-        const side = i % 2 ? 1 : -1;
-        const h = 1.4 + (i % 3) * 0.5;
-        const b = new THREE.Mesh(new THREE.BoxGeometry(2.2, h, 2.2), ruinMat);
-        b.position.set(side * (9 + (i % 4) * 0.6), h / 2, 12 - i * 3.4);
-        b.castShadow = true; b.receiveShadow = true;
-        scene.add(b);
-    }
-
-    // 电线杆
-    const poleMat = new THREE.MeshStandardMaterial({ color: 0x4a3a2a, roughness: 0.95 });
-    for (let i = 0; i < 6; i++) {
-        const side = i % 2 ? 1 : -1;
-        const z = 16 - i * 4.6;
-        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.11, 5.6, 8), poleMat);
-        pole.position.set(side * 6.4, 2.8, z);
-        pole.castShadow = true;
-        scene.add(pole);
-        const arm = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.08, 0.08), poleMat);
-        arm.position.set(side * 6.4, 5.0, z);
-        arm.castShadow = true;
-        scene.add(arm);
-    }
 
     // 余烬/火星：缓慢上升的暖色柔边粒子
     const EN = 64;
@@ -867,6 +1287,60 @@ function updateEnv(dt) {
     const embers = new THREE.Points(eg, em);
     scene.add(embers);
     envAnim.embers = { pts: embers, base: ebase, t: 0 };
+
+    // —— 通用街道装饰（默认 5 关共用） ——
+    const street = new THREE.Group();
+    scene.add(street);
+
+    // 街道（石板路）
+    const rcv = cv(256, 512); drawRoad(rcv);
+    const road = new THREE.Mesh(
+        new THREE.PlaneGeometry(9, 26),
+        new THREE.MeshStandardMaterial({ map: tex(rcv, 2, 2), roughness: 0.96 })
+    );
+    road.rotation.x = -Math.PI / 2;
+    road.position.set(0, 0.012, 9);
+    road.receiveShadow = true;
+    street.add(road);
+
+    // 路缘石
+    const curbMat = new THREE.MeshStandardMaterial({ color: 0x6a6258, roughness: 0.95 });
+    [-4.7, 4.7].forEach(function (x) {
+        const curb = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.16, 26), curbMat);
+        curb.position.set(x, 0.08, 9);
+        curb.castShadow = true; curb.receiveShadow = true;
+        street.add(curb);
+    });
+
+    // 两侧废墟残墙（贴砖纹理）
+    const ruinMat = new THREE.MeshStandardMaterial({ map: tex(blockCanvases.brick, 1, 1), roughness: 0.96 });
+    for (let i = 0; i < 10; i++) {
+        const side = i % 2 ? 1 : -1;
+        const h = 1.4 + (i % 3) * 0.5;
+        const b = new THREE.Mesh(new THREE.BoxGeometry(2.2, h, 2.2), ruinMat);
+        b.position.set(side * (9 + (i % 4) * 0.6), h / 2, 12 - i * 3.4);
+        b.castShadow = true; b.receiveShadow = true;
+        street.add(b);
+    }
+
+    // 电线杆
+    const poleMat = new THREE.MeshStandardMaterial({ color: 0x4a3a2a, roughness: 0.95 });
+    for (let i = 0; i < 6; i++) {
+        const side = i % 2 ? 1 : -1;
+        const z = 16 - i * 4.6;
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.11, 5.6, 8), poleMat);
+        pole.position.set(side * 6.4, 2.8, z);
+        pole.castShadow = true;
+        street.add(pole);
+        const arm = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.08, 0.08), poleMat);
+        arm.position.set(side * 6.4, 5.0, z);
+        arm.castShadow = true;
+        street.add(arm);
+    }
+    envGroups.street = street;
+
+    // 四行仓库场景
+    envGroups.sihang = buildSihangEnv();
 })();
 
 // 砖块材质/几何缓存
@@ -876,14 +1350,34 @@ function getBoxGeo(w, h, d) {
     if (!geoCache[k]) geoCache[k] = new THREE.BoxGeometry(w, h, d);
     return geoCache[k];
 }
+// 带整墙图集 UV 的墙板：西墙面（-x，面序号 1）映射到图集对应分区，其余五面取图集纯水泥区
+function makeMeshGeo(sp) {
+    if (!sp.uv) return getBoxGeo(sp.w, sp.h, sp.d);
+    const g = new THREE.BoxGeometry(sp.w, sp.h, sp.d);
+    const uv = g.attributes.uv, P = SI_PLAIN_UV;
+    for (let f = 0; f < 6; f++) {
+        const off = f * 4, front = (f === 1);
+        const u0 = front ? sp.uv.u : P.u, v0 = front ? sp.uv.v : P.v;
+        const du = front ? sp.uv.du : P.du, dv = front ? sp.uv.dv : P.dv;
+        for (let i = 0; i < 4; i++) {
+            const iu = uv.getX(off + i), iv = uv.getY(off + i);
+            uv.setXY(off + i, u0 + iu * du, v0 + iv * dv);
+        }
+    }
+    uv.needsUpdate = true;
+    g.__raw = true;
+    return g;
+}
 const matCache = {};
 function getBlockMat(matKey) {
     if (!matCache[matKey]) {
         const c = blockCanvases[matKey] || blockCanvases.brick;
+        const cool = (matKey === 'sihang' || matKey === 'bigconcrete') ? 0xdde4ea : 0xffffff;
         matCache[matKey] = new THREE.MeshStandardMaterial({
             map: tex(c, 1, 1),
+            color: cool,
             bumpMap: bumpOf(c),
-            bumpScale: 0.035,
+            bumpScale: matKey === 'sihang' ? 0.05 : 0.035,
             roughness: 0.95,
             metalness: 0.02
         });
@@ -891,20 +1385,25 @@ function getBlockMat(matKey) {
     return matCache[matKey];
 }
 
-// 炮弹：亮芯 + 光晕 + 点光源
-const shellMesh = new THREE.Group();
-const shellCore = new THREE.Mesh(new THREE.SphereGeometry(0.14, 16, 12), new THREE.MeshBasicMaterial({ color: 0xffe2a0 }));
-shellMesh.add(shellCore);
-const shellGlow = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: DOT_TEX, color: 0xffa040, transparent: true, opacity: 0.95,
-    blending: THREE.AdditiveBlending, depthWrite: false
-}));
-shellGlow.scale.set(1.8, 1.8, 1);
-shellMesh.add(shellGlow);
-const shellLight = new THREE.PointLight(0xffa050, 5, 12, 2);
-shellMesh.add(shellLight);
-shellMesh.visible = false;
-scene.add(shellMesh);
+// 炮弹：亮芯 + 光晕（多弹并发池，无限弹药）
+const SHELL_POOL = [];
+for (let i = 0; i < 6; i++) {
+    const grp = new THREE.Group();
+    grp.add(new THREE.Mesh(new THREE.SphereGeometry(0.14, 16, 12), new THREE.MeshBasicMaterial({ color: 0xffe2a0 })));
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: DOT_TEX, color: 0xffa040, transparent: true, opacity: 0.95,
+        blending: THREE.AdditiveBlending, depthWrite: false
+    }));
+    glow.scale.set(1.8, 1.8, 1);
+    grp.add(glow);
+    grp.visible = false;
+    scene.add(grp);
+    SHELL_POOL.push({ mesh: grp, busy: false });
+}
+const shells = [];
+// 爆炸闪光点光源（全局一个，复用）
+const boomLight = new THREE.PointLight(0xffa050, 0, 34, 2);
+scene.add(boomLight);
 
 // ===================== 状态 =====================
 const player = { x: 0, y: 1.7, z: 14, yaw: 0, pitch: 0 };
@@ -912,7 +1411,6 @@ const keys = {};
 let locked = false;
 let shake = 0;
 let state = null;
-let shell = null;
 const fx = [];
 
 const $ = function (id) { return document.getElementById(id); };
@@ -940,10 +1438,8 @@ const overlay = $('overlay'), resultEl = $('result'), loadingEl = $('loading');
 function updateHud() {
     if (!state) return;
     const c = state.camp;
-    $('hud-name').innerHTML = c.name + '<small>' + c.date + '</small>';
-    let dots = '';
-    for (let i = 0; i < c.ammo; i++) dots += i < state.ammo ? '<b></b>' : '<b class="used"></b>';
-    $('ammo').innerHTML = dots;
+    $('hud-name').innerHTML = c.name + '<small>' + c.date + (c.side ? ' · ' + c.side : '') + '</small>';
+    $('ammo').innerHTML = '<span class="inf">∞</span>';
     $('hud-target').textContent = '目标 ' + c.target + '%';
     $('dmg-mark').style.left = c.target + '%';
     updateBar();
@@ -963,7 +1459,10 @@ function loadLevel(key, askStart) {
     setTimeout(function () {
         // 清理旧场景
         if (state) {
-            state.meshes.forEach(function (m) { scene.remove(m); });
+            state.meshes.forEach(function (m) {
+                scene.remove(m);
+                if (m.geometry && m.geometry.__raw) m.geometry.dispose();
+            });
             state.world.bodies.forEach(function (b) { state.world.world.removeBody(b); });
         }
         for (let i = fx.length - 1; i >= 0; i--) {
@@ -972,12 +1471,17 @@ function loadLevel(key, askStart) {
             fx[i].mat.dispose();
         }
         fx.length = 0;
-        shell = null; shellMesh.visible = false;
+        shells.length = 0;
+        SHELL_POOL.forEach(function (p) { p.busy = false; p.mesh.visible = false; });
+        boomLight.intensity = 0;
+        // 切换关卡专属场景装饰
+        const envKey = (key === 'songhu') ? 'sihang' : 'street';
+        Object.keys(envGroups).forEach(function (k) { envGroups[k].visible = (k === envKey); });
 
         const w = createWorld(key);
         const meshes = w.bodies.map(function (b, i) {
             const sp = w.specs[i];
-            const m = new THREE.Mesh(getBoxGeo(sp.w, sp.h, sp.d), getBlockMat(sp.mat));
+            const m = new THREE.Mesh(makeMeshGeo(sp), getBlockMat(sp.mat));
             m.castShadow = true;
             m.receiveShadow = true;
             m.position.set(b.position.x, b.position.y, b.position.z);
@@ -988,11 +1492,12 @@ function loadLevel(key, askStart) {
         const camp = CAMPAIGNS[key];
         state = {
             key: key, world: w, meshes: meshes, camp: camp,
-            ammo: camp.ammo, target: camp.target, pct: 0,
-            ended: false, awaitingEval: false, lastShot: 0
+            target: camp.target, pct: 0, ended: false,
+            cool: 0, shots: 0, evalT: 0, started: false
         };
         player.x = camp.spawn.x; player.z = camp.spawn.z; player.yaw = camp.spawn.yaw || 0; player.pitch = 0;
         shake = 0;
+        $('ov-brief').textContent = camp.intro || '你站在街头，面前是日军据守的工事与楼宇。弹药无限，把建筑打塌。';
         updateHud();
         loadingEl.classList.remove('show');
         if (askStart) showOverlay('start');
@@ -1037,7 +1542,12 @@ canvas.addEventListener('click', function () {
     if (overlay.classList.contains('show') || resultEl.classList.contains('show')) return;
     canvas.requestPointerLock();
 });
-document.addEventListener('keydown', function (e) { keys[e.code] = true; });
+document.addEventListener('keydown', function (e) {
+    keys[e.code] = true;
+    if (e.code === 'KeyR' && state && !e.repeat) {
+        loadLevel(state.key, !locked);
+    }
+});
 document.addEventListener('keyup', function (e) { keys[e.code] = false; });
 window.addEventListener('blur', function () { for (const k in keys) keys[k] = false; });
 
@@ -1064,62 +1574,84 @@ if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) {
 }
 
 // ===================== 开火 / 爆炸 =====================
+const FIRE_COOLDOWN = 0.24;   // 连发间隔（秒），弹药无限
+
 function fire() {
-    if (!state || state.ended || shell || state.ammo <= 0) return;
-    if (state.awaitingEval) return;
-    state.ammo--;
-    updateHud();
+    if (!state || state.ended) return;
+    if (state.cool > 0) return;
+    let slot = null;
+    for (let i = 0; i < SHELL_POOL.length; i++) if (!SHELL_POOL[i].busy) { slot = SHELL_POOL[i]; break; }
+    if (!slot) return;
+    slot.busy = true;
+    slot.mesh.visible = true;
     const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
-    const origin = camera.position.clone().addScaledVector(dir, 0.7);
-    shell = { pos: origin, vel: dir.clone().multiplyScalar(P3_SHELL_SPEED), t: 0 };
-    shellMesh.position.copy(origin);
-    shellMesh.visible = true;
+    const origin = camera.position.clone().addScaledVector(dir, 0.9);
+    slot.mesh.position.copy(origin);
+    shells.push({ pos: origin, vel: dir.clone().multiplyScalar(P3_SHELL_SPEED), dir: dir.clone(), t: 0, slot: slot });
+    state.cool = FIRE_COOLDOWN;
+    state.shots++;
+    // 炮口闪光
+    boomLight.position.copy(origin);
+    boomLight.intensity = 6;
     playCannonSound();
 }
 
-function updateShell(dt) {
-    if (!shell) return;
-    shell.vel.y -= 9.82 * dt;
-    shell.pos.addScaledVector(shell.vel, dt);
-    shell.t += dt;
-    shellMesh.position.copy(shell.pos);
-
-    if (shell.pos.y <= 0.18) {
-        doExplode(new THREE.Vector3(shell.pos.x, 0.15, shell.pos.z));
-        return;
-    }
-    const bs = state.world.bodies;
-    for (let i = 0; i < bs.length; i++) {
-        const b = bs[i];
-        const dx = b.position.x - shell.pos.x, dy = b.position.y - shell.pos.y, dz = b.position.z - shell.pos.z;
-        const r = 0.55 + Math.max(b.__sp.w, b.__sp.h, b.__sp.d) * 0.5;
-        if (dx * dx + dy * dy + dz * dz < r * r) {
-            doExplode(new THREE.Vector3(b.position.x, b.position.y, b.position.z));
-            return;
-        }
-    }
-    if (shell.t > 6) { shell = null; shellMesh.visible = false; }
+function doExplode(p, slot, dir) {
+    if (slot) { slot.busy = false; slot.mesh.visible = false; }
+    const R = state.camp.blastR || P3_BLAST_R;
+    blastWorld(state.world, p.x, p.y, p.z, R, P3_BLAST_P, dir ? dir.x : 0, dir ? dir.y : 0, dir ? dir.z : 0);
+    spawnBlast(p, R);
+    playBoom();
+    shake = Math.max(shake, 0.5);
+    boomLight.position.copy(p);
+    boomLight.intensity = 18;
 }
 
-function doExplode(p) {
-    shell = null;
-    shellMesh.visible = false;
-    blastWorld(state.world, p.x, p.y, p.z, P3_BLAST_R, P3_BLAST_P);
-    spawnBlast(p);
-    playBoom();
-    shake = 0.5;
-    state.lastShot = performance.now();
-    state.awaitingEval = true;
+function updateShells(dt) {
+    for (let s = shells.length - 1; s >= 0; s--) {
+        const sh = shells[s];
+        sh.vel.y -= 9.82 * dt;
+        sh.pos.addScaledVector(sh.vel, dt);
+        sh.t += dt;
+        sh.slot.mesh.position.copy(sh.pos);
+
+        let boom = null;
+        if (sh.pos.y <= 0.18) {
+            boom = new THREE.Vector3(sh.pos.x, 0.15, sh.pos.z);
+        } else {
+            const bs = state.world.bodies;
+            for (let i = 0; i < bs.length; i++) {
+                const b = bs[i];
+                const dx = b.position.x - sh.pos.x, dy = b.position.y - sh.pos.y, dz = b.position.z - sh.pos.z;
+                const r = 0.55 + Math.max(b.__sp.w, b.__sp.h, b.__sp.d) * 0.5;
+                if (dx * dx + dy * dy + dz * dz < r * r) {
+                    boom = new THREE.Vector3(b.position.x, b.position.y, b.position.z);
+                    break;
+                }
+            }
+        }
+        if (!boom && sh.t > 7) {
+            sh.slot.busy = false; sh.slot.mesh.visible = false;
+            shells.splice(s, 1);
+            continue;
+        }
+        if (boom) {
+            const slot = sh.slot, dir = sh.dir;
+            shells.splice(s, 1);
+            doExplode(boom, slot, dir);
+        }
+    }
 }
 
 // 爆炸特效
-function spawnBlast(p) {
+function spawnBlast(p, R) {
+    R = R || P3_BLAST_R;
     // 火光爆闪
     const flashMat = new THREE.MeshBasicMaterial({ color: 0xffc880, transparent: true, opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending });
     const flash = new THREE.Mesh(new THREE.SphereGeometry(0.8, 16, 12), flashMat);
     flash.position.copy(p);
     scene.add(flash);
-    fx.push({ type: 'flash', mesh: flash, mat: flashMat, t: 0, dur: 0.45 });
+    fx.push({ type: 'flash', mesh: flash, mat: flashMat, t: 0, dur: 0.45, maxS: 1 + R * 0.85 });
 
     // 地面冲击波环
     const ringMat = new THREE.MeshBasicMaterial({ color: 0xffcf9a, transparent: true, opacity: 0.75, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
@@ -1127,7 +1659,7 @@ function spawnBlast(p) {
     ring.rotation.x = -Math.PI / 2;
     ring.position.set(p.x, 0.06, p.z);
     scene.add(ring);
-    fx.push({ type: 'ring', mesh: ring, mat: ringMat, t: 0, dur: 0.7, maxR: P3_BLAST_R * 1.1 });
+    fx.push({ type: 'ring', mesh: ring, mat: ringMat, t: 0, dur: 0.7, maxR: R * 1.1 });
 
     // 烟尘（柔边圆点贴图，不再是方块）
     const N = 70;
@@ -1174,7 +1706,7 @@ function updateFx(dt) {
         f.t += dt;
         const k = Math.min(1, f.t / f.dur);
         if (f.type === 'flash') {
-            f.mesh.scale.setScalar(1 + k * (P3_BLAST_R * 0.85));
+            f.mesh.scale.setScalar(1 + k * (f.maxS - 1));
             f.mat.opacity = Math.max(0, 0.95 * (1 - k) * (1 - k));
         } else if (f.type === 'ring') {
             const s = 1 + k * f.maxR;
@@ -1216,9 +1748,10 @@ function finish(win) {
     if (document.pointerLockElement) document.exitPointerLock();
 
     const t = $('res-title');
-    t.textContent = win ? '✓ 目标达成' : '✗ 未达目标';
+    t.textContent = win ? '✓ 推演目标达成' : '✗ 未达目标';
     t.className = 'res-title ' + (win ? 'win' : 'lose');
-    $('res-stat').textContent = '破坏度 ' + pct + '% / 目标 ' + c.target + '% · 剩余炮弹 ' + state.ammo + ' 发';
+    const nv = Math.round(state.pct * state.world.bodies.length);
+    $('res-stat').textContent = '破坏度 ' + pct + '% / 目标 ' + c.target + '% · 发射炮弹 ' + state.shots + ' 发（无限弹药）· 损毁构件 ' + nv + '/' + state.world.bodies.length;
     $('res-history').textContent = '史实对照：' + c.history;
     $('res-brief').textContent = c.brief + '（推演≠史实，仅供理解战场态势）';
     const link = $('res-link');
@@ -1288,8 +1821,9 @@ function updatePlayer(dt) {
     const len = Math.hypot(dx, dz) || 1;
     player.x += dx / len * sp * dt;
     player.z += dz / len * sp * dt;
-    player.x = Math.max(-16, Math.min(16, player.x));
-    player.z = Math.max(3.5, Math.min(19, player.z));
+    const bb = (state && state.camp.bounds) || { x0: -16, x1: 16, z0: 3.5, z1: 19 };
+    player.x = Math.max(bb.x0, Math.min(bb.x1, player.x));
+    player.z = Math.max(bb.z0, Math.min(bb.z1, player.z));
 }
 
 let last = performance.now();
@@ -1306,23 +1840,23 @@ function loop(now) {
             m.position.set(b.position.x, b.position.y, b.position.z);
             m.quaternion.set(b.quaternion.x, b.quaternion.y, b.quaternion.z, b.quaternion.w);
         }
+        if (state.cool > 0) state.cool -= dt;
         if (!state.ended) {
-            if (state.awaitingEval && now - state.lastShot > 2100) {
-                state.awaitingEval = false;
+            // 每 0.25s 评估一次破坏度：达标即结算（无限弹药，不存在"打光"）
+            state.evalT += dt;
+            if (state.evalT > 0.25) {
+                state.evalT = 0;
                 state.pct = damagePct(state.world);
                 updateBar();
                 if (state.pct * 100 >= state.target) finish(true);
-                else if (state.ammo <= 0) finish(false);
-            } else if (!state.awaitingEval) {
-                state.pct = damagePct(state.world);
-                updateBar();
             }
         }
-        updateShell(dt);
+        updateShells(dt);
     }
 
     updateFx(dt);
     updateEnv(dt);
+    if (boomLight.intensity > 0) boomLight.intensity = Math.max(0, boomLight.intensity - dt * 46);
 
     const canMove = locked || document.body.classList.contains('touch');
     if (canMove) updatePlayer(dt);

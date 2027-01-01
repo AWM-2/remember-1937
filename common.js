@@ -14,9 +14,58 @@
     });
     var btn = document.getElementById("bgm-btn");
     if (btn) btn.addEventListener("click", function () {
-        if (bgm.paused) { bgm.play(); btn.textContent = "🔇 暂停"; }
-        else { bgm.pause(); btn.textContent = "🔊 音乐"; }
+        if (bgm.paused) { bgm.setAttribute("data-user-on", "1"); bgm.play(); btn.textContent = "🔇 暂停"; }
+        else { bgm.removeAttribute("data-user-on"); bgm.pause(); btn.textContent = "🔊 音乐"; }
     });
+})();
+
+// ===== 章节专属哀乐背景音（南京大屠杀） =====
+// 滚动进入 #battle-nanjing 时自动循环播放《国家公祭献曲》，离开时暂停；
+// 播放时暂停全局 bgm，避免两层音乐叠加。
+(function () {
+    var elegy = document.getElementById("nj-elegy");
+    var sec = document.getElementById("battle-nanjing");
+    var bgm = document.getElementById("bgm");
+    if (!elegy || !sec) return;
+
+    // 浏览器自动播放策略：先尝试静音播一次以解锁
+    function tryUnlock() {
+        if (elegy.paused) {
+            elegy.muted = true;
+            elegy.play().then(function () { elegy.pause(); elegy.currentTime = 0; elegy.muted = false; }).catch(function () {});
+        }
+    }
+    // 用户首次交互时解锁自动播放
+    document.addEventListener("click", tryUnlock, { once: true });
+    document.addEventListener("touchstart", tryUnlock, { once: true });
+
+    function enter() {
+        if (bgm && !bgm.paused) bgm.pause();
+        elegy.volume = 0.6;
+        elegy.play().catch(function () {});
+    }
+    function leave() {
+        elegy.pause();
+        if (bgm && bgm.paused && bgm.getAttribute("data-user-on") === "1") bgm.play().catch(function () {});
+    }
+
+    if ("IntersectionObserver" in window) {
+        var obs = new IntersectionObserver(function (entries) {
+            entries.forEach(function (en) {
+                if (en.isIntersecting) enter();
+                else leave();
+            });
+        }, { threshold: 0.35 });
+        obs.observe(sec);
+    } else {
+        // 降级：滚动判断
+        window.addEventListener("scroll", function () {
+            var r = sec.getBoundingClientRect();
+            var mid = window.innerHeight / 2;
+            if (r.top < mid && r.bottom > mid) enter();
+            else leave();
+        });
+    }
 })();
 
 // ===== 顶部按钮 =====
